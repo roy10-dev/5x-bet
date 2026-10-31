@@ -1,0 +1,6 @@
+{
+  "name": "WinGo Royale - Real-Time Color & Number Prediction",
+  "description": "High-concurrency real-time color and number betting web app featuring 60-second rounds, live risk-minimization engine, interactive bet slip, and fintech wallet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
