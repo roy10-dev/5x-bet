@@ -16,9 +16,32 @@ const STORAGE_KEYS = {
   HISTORY: 'wingo_round_history_v1',
   TRANSACTIONS: 'wingo_transactions_v1',
   SOUND_ENABLED: 'wingo_sound_enabled_v1',
+  BET_VOLUME: 'wingo_total_bet_volume_v1',
 };
 
 const DEFAULT_BALANCE = 5000.0;
+const DEFAULT_BET_VOLUME = 1850.0;
+
+export function loadTotalBetVolume(): number {
+  try {
+    const val = localStorage.getItem(STORAGE_KEYS.BET_VOLUME);
+    if (val !== null) {
+      const parsed = parseFloat(val);
+      if (!isNaN(parsed) && parsed >= 0) return parsed;
+    }
+  } catch {
+    // fallback
+  }
+  return DEFAULT_BET_VOLUME;
+}
+
+export function saveTotalBetVolume(volume: number): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.BET_VOLUME, volume.toFixed(2));
+  } catch {
+    // fallback
+  }
+}
 
 export function loadWalletBalance(): number {
   try {

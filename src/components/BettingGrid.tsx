@@ -1,6 +1,6 @@
 import React from 'react';
-import { Sparkles, Lock, Dice5 } from 'lucide-react';
-import { BetCategory, BetTarget, getMultiplier, Bet } from '../game/rules';
+import { Lock, Dice5 } from 'lucide-react';
+import { BetCategory, BetTarget, Bet } from '../game/rules';
 import { sounds } from '../utils/audio';
 
 interface BettingGridProps {
@@ -14,7 +14,6 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
   onSelectBet,
   userActiveBets,
 }) => {
-  // Helper to find sum of user bets placed on a specific category/target in this round
   const getUserBetTotal = (category: BetCategory, target: BetTarget): number => {
     return userActiveBets
       .filter((b) => b.category === category && String(b.target) === String(target))
@@ -43,45 +42,41 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
   const numbers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 shadow-xl space-y-3 relative overflow-hidden">
-      {/* If locked, optional subtle overlay indicator */}
+    <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-5 relative overflow-hidden">
+      {/* Locked Overlay */}
       {isLocked && (
-        <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[1.5px] z-20 flex flex-col items-center justify-center pointer-events-auto select-none p-4">
-          <div className="bg-rose-950/90 border border-rose-500/80 px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-rose-200">
-            <Lock className="w-5 h-5 text-rose-400 animate-bounce" />
-            <div className="text-left">
-              <div className="text-xs font-bold uppercase tracking-wider text-rose-300">
-                Betting Locked
-              </div>
-              <div className="text-[11px] text-slate-300">
-                Risk Engine is computing final outcome...
-              </div>
+        <div className="absolute inset-0 bg-stone-900/30 backdrop-blur-[2px] z-20 flex flex-col items-center justify-center p-4">
+          <div className="bg-white px-5 py-3 rounded-xl shadow-lg border border-stone-200 text-center space-y-1">
+            <div className="flex items-center justify-center gap-2 font-bold text-xs uppercase tracking-wider text-rose-700">
+              <Lock className="w-4 h-4" />
+              <span>Betting Closed (55s Freeze)</span>
             </div>
+            <p className="text-xs text-stone-500">
+              Outcome is currently being computed...
+            </p>
           </div>
         </div>
       )}
 
-      {/* 1. TOP ROW: COLOR SELECTION (Green, Violet, Red) */}
+      {/* 1. Color Selections */}
       <div>
-        <div className="flex items-center justify-between text-[11px] text-slate-400 font-semibold mb-1.5 px-1">
-          <span>COLOR PREDICTION</span>
-          <span className="text-slate-500 text-[10px]">Multiplier: Green/Red 2x, Violet 4.5x</span>
+        <div className="flex items-center justify-between text-xs text-stone-500 font-semibold mb-2.5">
+          <span>Color Options</span>
+          <span className="font-mono text-stone-400">Green & Red: 2x · Violet: 4.5x</span>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2.5">
           {/* Green */}
           <button
             type="button"
             disabled={isLocked}
             onClick={() => handleTileClick('color', 'green')}
-            className="group relative flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 hover:from-emerald-500 hover:to-emerald-700 text-white font-bold shadow-md shadow-emerald-950/50 border border-emerald-400/40 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="group relative flex flex-col items-center justify-center py-3.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-2xs transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="text-sm font-black tracking-wide drop-shadow">Green</span>
-            <span className="text-[10px] font-semibold text-emerald-200 bg-emerald-950/60 px-1.5 py-0.5 rounded-full mt-1 border border-emerald-500/30">
-              2x Payout
-            </span>
+            <span className="text-sm font-bold tracking-tight">Green</span>
+            <span className="text-[11px] font-mono text-emerald-100 font-normal mt-0.5">2.0x</span>
             {getUserBetTotal('color', 'green') > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-lg border border-slate-900 animate-pulse">
+              <span className="absolute top-2 right-2 bg-stone-950/80 text-white text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md">
                 ₹{getUserBetTotal('color', 'green')}
               </span>
             )}
@@ -92,14 +87,12 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
             type="button"
             disabled={isLocked}
             onClick={() => handleTileClick('color', 'violet')}
-            className="group relative flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-gradient-to-br from-purple-600 to-violet-800 hover:from-purple-500 hover:to-violet-700 text-white font-bold shadow-md shadow-purple-950/50 border border-purple-400/40 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="group relative flex flex-col items-center justify-center py-3.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold shadow-2xs transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="text-sm font-black tracking-wide drop-shadow">Violet</span>
-            <span className="text-[10px] font-semibold text-purple-200 bg-purple-950/60 px-1.5 py-0.5 rounded-full mt-1 border border-purple-500/30">
-              4.5x Payout
-            </span>
+            <span className="text-sm font-bold tracking-tight">Violet</span>
+            <span className="text-[11px] font-mono text-purple-100 font-normal mt-0.5">4.5x</span>
             {getUserBetTotal('color', 'violet') > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-lg border border-slate-900 animate-pulse">
+              <span className="absolute top-2 right-2 bg-stone-950/80 text-white text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md">
                 ₹{getUserBetTotal('color', 'violet')}
               </span>
             )}
@@ -110,14 +103,12 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
             type="button"
             disabled={isLocked}
             onClick={() => handleTileClick('color', 'red')}
-            className="group relative flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-gradient-to-br from-rose-600 to-red-800 hover:from-rose-500 hover:to-red-700 text-white font-bold shadow-md shadow-rose-950/50 border border-rose-400/40 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="group relative flex flex-col items-center justify-center py-3.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-2xs transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="text-sm font-black tracking-wide drop-shadow">Red</span>
-            <span className="text-[10px] font-semibold text-rose-200 bg-rose-950/60 px-1.5 py-0.5 rounded-full mt-1 border border-rose-500/30">
-              2x Payout
-            </span>
+            <span className="text-sm font-bold tracking-tight">Red</span>
+            <span className="text-[11px] font-mono text-rose-100 font-normal mt-0.5">2.0x</span>
             {getUserBetTotal('color', 'red') > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-lg border border-slate-900 animate-pulse">
+              <span className="absolute top-2 right-2 bg-stone-950/80 text-white text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md">
                 ₹{getUserBetTotal('color', 'red')}
               </span>
             )}
@@ -125,30 +116,30 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
         </div>
       </div>
 
-      {/* 2. MIDDLE ROW: SIZE SELECTION (Big [5-9], Small [0-4]) */}
+      {/* 2. Size Selections */}
       <div>
-        <div className="flex items-center justify-between text-[11px] text-slate-400 font-semibold mb-1.5 px-1">
-          <span>SIZE SPECULATION</span>
-          <span className="text-slate-500 text-[10px]">Multiplier: 2x</span>
+        <div className="flex items-center justify-between text-xs text-stone-500 font-semibold mb-2.5">
+          <span>Size Options</span>
+          <span className="font-mono text-stone-400">Multiplier: 2.0x</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           {/* Big [5-9] */}
           <button
             type="button"
             disabled={isLocked}
             onClick={() => handleTileClick('size', 'big')}
-            className="relative flex items-center justify-between p-3 rounded-xl bg-gradient-to-r from-amber-700/80 via-amber-600/70 to-orange-700/80 hover:from-amber-600 hover:to-orange-600 text-white font-bold border border-amber-400/40 shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="relative flex items-center justify-between p-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold shadow-2xs transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <div className="text-left">
-              <div className="text-base font-black tracking-wide">Big</div>
-              <div className="text-[10px] text-amber-200 font-medium">Numbers [ 5, 6, 7, 8, 9 ]</div>
+              <div className="text-sm font-bold tracking-tight">Big</div>
+              <div className="text-[11px] text-stone-400 font-mono font-normal">5, 6, 7, 8, 9</div>
             </div>
-            <div className="bg-amber-950/80 text-amber-300 text-xs font-mono font-bold px-2 py-1 rounded-lg border border-amber-500/40">
-              2x
+            <div className="text-xs font-mono font-semibold text-amber-400 bg-white/10 px-2 py-1 rounded-md">
+              2.0x
             </div>
             {getUserBetTotal('size', 'big') > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-lg border border-slate-900 animate-pulse">
+              <span className="absolute top-2 right-12 bg-amber-400 text-stone-950 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md">
                 ₹{getUserBetTotal('size', 'big')}
               </span>
             )}
@@ -159,17 +150,17 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
             type="button"
             disabled={isLocked}
             onClick={() => handleTileClick('size', 'small')}
-            className="relative flex items-center justify-between p-3 rounded-xl bg-gradient-to-r from-sky-700/80 via-blue-600/70 to-indigo-700/80 hover:from-sky-600 hover:to-indigo-600 text-white font-bold border border-sky-400/40 shadow-md active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="relative flex items-center justify-between p-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold shadow-2xs transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <div className="text-left">
-              <div className="text-base font-black tracking-wide">Small</div>
-              <div className="text-[10px] text-sky-200 font-medium">Numbers [ 0, 1, 2, 3, 4 ]</div>
+              <div className="text-sm font-bold tracking-tight">Small</div>
+              <div className="text-[11px] text-stone-400 font-mono font-normal">0, 1, 2, 3, 4</div>
             </div>
-            <div className="bg-sky-950/80 text-sky-300 text-xs font-mono font-bold px-2 py-1 rounded-lg border border-sky-500/40">
-              2x
+            <div className="text-xs font-mono font-semibold text-sky-400 bg-white/10 px-2 py-1 rounded-md">
+              2.0x
             </div>
             {getUserBetTotal('size', 'small') > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-lg border border-slate-900 animate-pulse">
+              <span className="absolute top-2 right-12 bg-sky-400 text-stone-950 text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-md">
                 ₹{getUserBetTotal('size', 'small')}
               </span>
             )}
@@ -177,32 +168,31 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
         </div>
       </div>
 
-      {/* 3. BOTTOM GRID: 10 DISTINCT NUMBER SELECTOR TILES (0 through 9) */}
+      {/* 3. Number Tiles (0-9) */}
       <div>
-        <div className="flex items-center justify-between text-[11px] text-slate-400 font-semibold mb-1.5 px-1">
-          <span>NUMBER TILES (0 - 9)</span>
-          <span className="text-amber-400 font-bold text-[10px]">Super Multiplier: 9x Payout</span>
+        <div className="flex items-center justify-between text-xs text-stone-500 font-semibold mb-2.5">
+          <span>Number Tiles</span>
+          <span className="font-mono text-rose-700 font-bold">9.0x Payout</span>
         </div>
 
-        {/* 2 rows of 5 balls */}
-        <div className="grid grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
           {numbers.map((num) => {
             const userBet = getUserBetTotal('number', num);
 
-            // Ball styles corresponding to Daman / WinGo standard
-            let ballGradient = '';
+            let borderColor = 'border-stone-200';
+            let colorDot = 'bg-stone-400';
             if (num === 0) {
-              // 0 is Violet & Red
-              ballGradient = 'bg-gradient-to-tr from-purple-600 via-rose-500 to-red-600 border-purple-400';
+              borderColor = 'border-purple-300';
+              colorDot = 'bg-gradient-to-r from-purple-500 to-rose-500';
             } else if (num === 5) {
-              // 5 is Violet & Green
-              ballGradient = 'bg-gradient-to-tr from-purple-600 via-emerald-500 to-teal-500 border-purple-400';
+              borderColor = 'border-teal-300';
+              colorDot = 'bg-gradient-to-r from-purple-500 to-emerald-500';
             } else if ([1, 3, 7, 9].includes(num)) {
-              // Green
-              ballGradient = 'bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-600 border-emerald-400';
+              borderColor = 'border-emerald-300';
+              colorDot = 'bg-emerald-500';
             } else {
-              // Red (2, 4, 6, 8)
-              ballGradient = 'bg-gradient-to-tr from-rose-600 via-red-500 to-red-700 border-rose-400';
+              borderColor = 'border-rose-300';
+              colorDot = 'bg-rose-500';
             }
 
             return (
@@ -211,28 +201,20 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
                 type="button"
                 disabled={isLocked}
                 onClick={() => handleTileClick('number', num)}
-                className="group relative flex flex-col items-center justify-center p-1.5 rounded-2xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-slate-500 transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`relative flex flex-col items-center justify-center p-2 rounded-xl bg-stone-50 hover:bg-white border ${borderColor} transition-all active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs group`}
               >
-                {/* 3D Ball Graphic */}
-                <div
-                  className={`w-12 h-12 rounded-full ${ballGradient} border-2 flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform relative overflow-hidden`}
-                >
-                  {/* Subtle 3D glossy highlight */}
-                  <div className="absolute top-1 left-2 w-4 h-2.5 rounded-full bg-white/40 blur-[1px] rotate-[-20deg]" />
-
-                  {/* Number text */}
-                  <span className="text-white font-black text-xl drop-shadow-md select-none font-mono">
-                    {num}
-                  </span>
+                <div className="flex items-center gap-1 mb-0.5">
+                  <span className={`w-1.5 h-1.5 rounded-full ${colorDot}`} />
                 </div>
-
-                <span className="text-[10px] font-mono font-semibold text-slate-400 group-hover:text-amber-300 mt-1">
+                <span className="font-mono font-extrabold text-lg sm:text-xl text-stone-900 leading-none group-hover:scale-105 transition-transform">
+                  {num}
+                </span>
+                <span className="text-[10px] font-mono text-stone-400 mt-1 font-medium">
                   9x
                 </span>
 
-                {/* User active bet chip badge */}
                 {userBet > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full shadow-md border border-slate-950 animate-pulse">
+                  <span className="absolute -top-1 -right-1 bg-stone-900 text-white text-[9px] font-mono font-bold px-1 rounded-sm shadow-2xs">
                     ₹{userBet}
                   </span>
                 )}
@@ -242,33 +224,36 @@ export const BettingGrid: React.FC<BettingGridProps> = ({
         </div>
       </div>
 
-      {/* 4. QUICK MULTIPLIER / RANDOM STRIP */}
-      <div className="flex items-center gap-1.5 pt-1 overflow-x-auto pb-1 scrollbar-none">
+      {/* 4. Quick Stepper / Random Multipliers Bar */}
+      <div className="pt-2 border-t border-stone-100 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         <button
           type="button"
           disabled={isLocked}
           onClick={handleRandomNumber}
-          className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-amber-500/30 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="h-8 px-3 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
         >
-          <Dice5 className="w-3.5 h-3.5 text-amber-400" />
-          Random
+          <Dice5 className="w-3.5 h-3.5 text-stone-600" />
+          <span>Random</span>
         </button>
 
-        {[1, 5, 10, 20, 50, 100].map((mult) => (
-          <button
-            key={mult}
-            type="button"
-            disabled={isLocked}
-            onClick={() => {
-              sounds.playClick();
-              // Pick popular default or trigger bet slip
-              onSelectBet('color', 'green', mult);
-            }}
-            className="flex-1 min-w-[42px] py-1.5 px-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white font-mono font-semibold text-xs border border-slate-700 text-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            X{mult}
-          </button>
-        ))}
+        <div className="h-4 w-px bg-stone-200 shrink-0" />
+
+        <div className="flex items-center gap-1 flex-1">
+          {[1, 5, 10, 20, 50, 100].map((mult) => (
+            <button
+              key={mult}
+              type="button"
+              disabled={isLocked}
+              onClick={() => {
+                sounds.playClick();
+                onSelectBet('color', 'green', mult);
+              }}
+              className="flex-1 min-w-[36px] h-8 rounded-lg bg-stone-50 hover:bg-stone-100 text-stone-700 hover:text-stone-900 font-mono font-semibold text-xs border border-stone-200/80 text-center transition-colors cursor-pointer disabled:opacity-50"
+            >
+              ×{mult}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

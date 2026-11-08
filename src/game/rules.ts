@@ -153,3 +153,67 @@ export function runRiskMinimizationEngine(bets: Bet[]): {
     totalPool,
   };
 }
+
+export interface VipProgress {
+  currentLevel: number;
+  currentLevelTitle: string;
+  nextLevel: number;
+  nextLevelTitle: string;
+  currentTierMin: number;
+  nextTierTarget: number;
+  totalVolume: number;
+  progressPercent: number;
+  volumeInCurrentTier: number;
+  tierRequiredVolume: number;
+  remainingToNext: number;
+  nextTierBonus: string;
+}
+
+export const VIP_TIERS = [
+  { level: 1, minVolume: 0, bonus: 'Standard 0.1% daily interest & basic rebate' },
+  { level: 2, minVolume: 5000, bonus: '0.2% daily rebate + ₹100 Level-up Bonus' },
+  { level: 3, minVolume: 20000, bonus: '0.35% daily rebate + ₹500 Level-up Bonus' },
+  { level: 4, minVolume: 50000, bonus: '0.5% daily rebate + ₹1,500 Level-up Bonus + Fast IMPS' },
+  { level: 5, minVolume: 100000, bonus: '0.7% rebate + ₹3,000 Bonus + Dedicated VIP Manager' },
+  { level: 6, minVolume: 250000, bonus: '0.9% rebate + ₹8,000 Bonus + Unlimited Withdrawals' },
+  { level: 7, minVolume: 500000, bonus: '1.2% rebate + ₹20,000 Bonus + Luxury Perks' },
+] as const;
+
+export function calculateVipProgress(totalVolume: number): VipProgress {
+  const vol = Math.max(0, totalVolume);
+  let currentIdx = 0;
+  for (let i = 0; i < VIP_TIERS.length; i++) {
+    if (vol >= VIP_TIERS[i].minVolume) {
+      currentIdx = i;
+    } else {
+      break;
+    }
+  }
+
+  const currentTier = VIP_TIERS[currentIdx];
+  const isMaxTier = currentIdx === VIP_TIERS.length - 1;
+  const nextTier = isMaxTier ? VIP_TIERS[currentIdx] : VIP_TIERS[currentIdx + 1];
+
+  const currentTierMin = currentTier.minVolume;
+  const nextTierTarget = nextTier.minVolume;
+  const tierRequiredVolume = isMaxTier ? 1 : (nextTierTarget - currentTierMin);
+  const volumeInCurrentTier = isMaxTier ? tierRequiredVolume : Math.min(tierRequiredVolume, vol - currentTierMin);
+  const progressPercent = isMaxTier ? 100 : Math.min(100, Math.max(0, (volumeInCurrentTier / tierRequiredVolume) * 100));
+  const remainingToNext = isMaxTier ? 0 : Math.max(0, nextTierTarget - vol);
+
+  return {
+    currentLevel: currentTier.level,
+    currentLevelTitle: `VIP ${currentTier.level}`,
+    nextLevel: nextTier.level,
+    nextLevelTitle: `VIP ${nextTier.level}`,
+    currentTierMin,
+    nextTierTarget,
+    totalVolume: vol,
+    progressPercent: Math.round(progressPercent * 10) / 10,
+    volumeInCurrentTier,
+    tierRequiredVolume,
+    remainingToNext,
+    nextTierBonus: nextTier.bonus,
+  };
+}
+

@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, Clock, Users, Coins, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { HelpCircle, Clock, Lock } from 'lucide-react';
 import { RoundResult, getNumberColor } from '../game/rules';
 
 interface RoundTimerCardProps {
@@ -26,42 +26,36 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
   onChangeGameMode,
 }) => {
   const modes = [
-    { id: '30s', label: 'WinGo 30s', duration: '30s' },
-    { id: '1m', label: 'WinGo 1 Min', duration: '60s' },
-    { id: '3m', label: 'WinGo 3 Min', duration: '3m' },
-    { id: '5m', label: 'WinGo 5 Min', duration: '5m' },
+    { id: '30s', label: '30s' },
+    { id: '1m', label: '1 Min' },
+    { id: '3m', label: '3 Min' },
+    { id: '5m', label: '5 Min' },
   ];
 
   const minutes = Math.floor(secondsRemaining / 60);
   const seconds = secondsRemaining % 60;
-  const m1 = Math.floor(minutes / 10);
-  const m2 = minutes % 10;
-  const s1 = Math.floor(seconds / 10);
-  const s2 = seconds % 10;
+  const formattedTime = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
-  // Render recent ball item
-  const renderMiniBall = (item: RoundResult) => {
+  const renderOutcomeChip = (item: RoundResult) => {
     const num = item.winningNumber;
     const colorType = getNumberColor(num);
 
-    let bgStyle = 'bg-slate-700';
+    let badgeClass = 'bg-stone-100 text-stone-800 border-stone-200';
     if (colorType === 'green') {
-      bgStyle = 'bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-emerald-500/40';
+      badgeClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
     } else if (colorType === 'red') {
-      bgStyle = 'bg-gradient-to-br from-rose-500 to-red-600 shadow-rose-500/40';
+      badgeClass = 'bg-rose-50 text-rose-800 border-rose-200';
     } else if (colorType === 'violet-red') {
-      // Split 0: Violet and Red
-      bgStyle = 'bg-gradient-to-br from-purple-500 via-rose-500 to-red-600 shadow-purple-500/40';
+      badgeClass = 'bg-purple-50 text-purple-800 border-purple-200';
     } else if (colorType === 'violet-green') {
-      // Split 5: Violet and Green
-      bgStyle = 'bg-gradient-to-br from-purple-500 via-emerald-500 to-teal-600 shadow-purple-500/40';
+      badgeClass = 'bg-teal-50 text-teal-800 border-teal-200';
     }
 
     return (
       <div
         key={item.roundId}
-        title={`Round ${item.roundId}: Number ${num}`}
-        className={`w-6 h-6 rounded-full ${bgStyle} flex items-center justify-center text-white font-black text-xs shadow-sm border border-white/20`}
+        title={`Round ${item.roundId}: ${num} (${item.size}, ${item.color})`}
+        className={`w-7 h-7 rounded-lg border ${badgeClass} flex items-center justify-center font-mono font-bold text-xs shadow-2xs select-none`}
       >
         {num}
       </div>
@@ -69,169 +63,115 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
   };
 
   return (
-    <div className="space-y-2.5">
-      {/* Game Mode Selector Bar */}
-      <div className="grid grid-cols-4 gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800">
-        {modes.map((mode) => {
-          const isActive = activeGameMode === mode.id;
-          return (
-            <button
-              key={mode.id}
-              type="button"
-              onClick={() => onChangeGameMode(mode.id)}
-              className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-md shadow-rose-600/30 font-bold border border-rose-400/40'
-                  : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-transparent'
-              }`}
-            >
-              <div className="relative mb-1">
-                <Clock className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                {isActive && (
-                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-900 animate-ping" />
-                )}
-              </div>
-              <span className="text-[11px] leading-tight font-medium text-center">
+    <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs space-y-4">
+      {/* Top Bar: Game Mode Tabs & How To Play Link */}
+      <div className="flex items-center justify-between gap-3">
+        {/* Segmented Mode Selector */}
+        <div className="inline-flex items-center p-1 rounded-xl bg-stone-100 border border-stone-200/70 text-xs">
+          {modes.map((mode) => {
+            const isActive = activeGameMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => onChangeGameMode(mode.id)}
+                className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-white text-stone-900 shadow-2xs'
+                    : 'text-stone-500 hover:text-stone-900'
+                }`}
+              >
                 {mode.label}
-              </span>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* How to Play secondary button */}
+        <button
+          type="button"
+          onClick={onOpenHowToPlay}
+          className="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-900 font-medium transition-colors cursor-pointer py-1 px-2 rounded-lg hover:bg-stone-100"
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+          <span>Rules</span>
+        </button>
       </div>
 
-      {/* Main Timer & Game Status Card */}
-      <div
-        className={`relative overflow-hidden rounded-2xl border transition-all duration-300 p-4 ${
-          isLocked
-            ? 'bg-gradient-to-br from-[#1d1016] via-[#160e15] to-[#0f1422] border-rose-500/70 shadow-lg shadow-rose-950/50'
-            : 'bg-gradient-to-br from-[#121927] via-[#0f172a] to-[#0d131f] border-slate-700/60 shadow-xl'
-        }`}
-      >
-        {/* Glow overlay */}
-        <div
-          className={`absolute -right-20 -top-20 w-52 h-52 rounded-full blur-3xl pointer-events-none transition-opacity ${
-            isLocked ? 'bg-rose-600/25' : 'bg-indigo-600/15'
-          }`}
-        />
-
-        {/* Lock warning banner when 5s or less */}
-        {isLocked && (
-          <div className="mb-3 px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/50 flex items-center justify-between text-rose-300 text-xs font-semibold animate-pulse">
-            <span className="flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-rose-400" />
-              BETTING CLOSED (55s Freeze)
-            </span>
-            <span className="font-mono text-rose-200">
-              Risk Engine Resolving...
+      {/* Main Countdown & Round Information Section */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1 border-t border-stone-100">
+        {/* Left Column: Round Period & Recent History */}
+        <div className="space-y-2">
+          <div className="text-xs text-stone-500 flex items-center gap-2">
+            <span>Period</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono font-bold text-stone-900 tracking-wider">
+              #{currentRoundId}
             </span>
           </div>
-        )}
 
-        <div className="flex items-start justify-between gap-3">
-          {/* Left Column: Game Info & Recent Outcome Balls */}
-          <div className="flex-1 space-y-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onOpenHowToPlay}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-medium border border-slate-700 cursor-pointer transition-colors"
-              >
-                <HelpCircle className="w-3 h-3 text-amber-400" />
-                How to play
-              </button>
-              <span className="text-[11px] font-semibold text-rose-400 bg-rose-950/40 px-2 py-0.5 rounded-full border border-rose-800/40">
-                WinGo 1Min
-              </span>
+          <div>
+            <div className="text-[11px] font-semibold text-stone-400 uppercase tracking-wider mb-1.5">
+              Recent Outcomes
             </div>
-
-            <div>
-              <div className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">
-                Recent Outcomes
-              </div>
-              <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                {recentResults.slice(0, 5).map(renderMiniBall)}
-              </div>
-            </div>
-
-            {/* Round ID Badge */}
-            <div className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
-              <span>Period:</span>
-              <span className="text-amber-300 font-bold tracking-wider">
-                #{currentRoundId}
-              </span>
-            </div>
-          </div>
-
-          {/* Right Column: Digital Flip-Counter Clock */}
-          <div className="flex flex-col items-end">
-            <div className="text-[11px] font-medium text-slate-400 mb-1 flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-rose-400" />
-              Time remaining
-            </div>
-
-            {/* Flip Digit Display */}
-            <div className="flex items-center gap-1 select-none">
-              <div className="flex gap-0.5">
-                <span className="w-6 h-8 rounded-md bg-slate-900 border border-slate-700/80 text-white font-mono font-bold text-lg flex items-center justify-center shadow-inner">
-                  {m1}
-                </span>
-                <span className="w-6 h-8 rounded-md bg-slate-900 border border-slate-700/80 text-white font-mono font-bold text-lg flex items-center justify-center shadow-inner">
-                  {m2}
-                </span>
-              </div>
-
-              <span className="text-slate-500 font-bold text-lg px-0.5 animate-pulse">:</span>
-
-              <div className="flex gap-0.5">
-                <span
-                  className={`w-6 h-8 rounded-md border font-mono font-bold text-lg flex items-center justify-center shadow-inner transition-colors ${
-                    isLocked
-                      ? 'bg-rose-950/80 border-rose-500 text-rose-300 animate-pulse'
-                      : 'bg-slate-900 border-slate-700/80 text-white'
-                  }`}
-                >
-                  {s1}
-                </span>
-                <span
-                  className={`w-6 h-8 rounded-md border font-mono font-bold text-lg flex items-center justify-center shadow-inner transition-colors ${
-                    isLocked
-                      ? 'bg-rose-950/80 border-rose-500 text-rose-300 animate-pulse'
-                      : 'bg-slate-900 border-slate-700/80 text-white'
-                  }`}
-                >
-                  {s2}
-                </span>
-              </div>
-            </div>
-
-            {/* Round Time Progress Bar */}
-            <div className="w-28 h-1.5 bg-slate-800 rounded-full mt-2 overflow-hidden border border-slate-700/40">
-              <div
-                className={`h-full transition-all duration-1000 ${
-                  isLocked ? 'bg-rose-500' : 'bg-gradient-to-r from-emerald-500 to-amber-400'
-                }`}
-                style={{ width: `${(secondsRemaining / 60) * 100}%` }}
-              />
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {recentResults.slice(0, 7).map(renderOutcomeChip)}
             </div>
           </div>
         </div>
 
-        {/* Live participants and pool ticker */}
-        <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
-          <div className="flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Active Bettors:</span>
-            <span className="font-semibold text-slate-200 font-mono">
-              {activeParticipants.toLocaleString()}
-            </span>
+        {/* Right Column: Timer & Freeze State */}
+        <div className="sm:text-right space-y-1.5 sm:border-l sm:border-stone-100 sm:pl-6">
+          <div className="text-xs text-stone-500 flex items-center sm:justify-end gap-1.5 font-medium">
+            <Clock className="w-3.5 h-3.5 text-stone-400" />
+            <span>Time Remaining</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Coins className="w-3.5 h-3.5 text-amber-400" />
-            <span>Round Pool:</span>
-            <span className="font-semibold text-amber-300 font-mono">
-              ₹{totalRoundPool.toLocaleString()}
+
+          {/* Large, High-Legibility Digital Timer */}
+          <div className="flex items-center sm:justify-end gap-2">
+            <span
+              className={`font-mono text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums transition-colors ${
+                isLocked ? 'text-rose-600' : 'text-stone-900'
+              }`}
+            >
+              {formattedTime}
             </span>
+
+            {isLocked && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                <Lock className="w-3 h-3 text-rose-600" />
+                Locked
+              </span>
+            )}
           </div>
+
+          {/* Progress track */}
+          <div className="w-full bg-stone-100 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-1000 ${
+                isLocked ? 'bg-rose-500' : 'bg-stone-900'
+              }`}
+              style={{ width: `${(secondsRemaining / 60) * 100}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Quiet Metadata Footer */}
+      <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
+        <div className="flex items-center gap-2">
+          <span>Active Players</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono font-semibold text-stone-800 tabular-nums">
+            {activeParticipants.toLocaleString()}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span>Round Pool</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono font-semibold text-stone-800 tabular-nums">
+            ₹{totalRoundPool.toLocaleString()}
+          </span>
         </div>
       </div>
     </div>

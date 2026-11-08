@@ -7,6 +7,7 @@ import {
   runRiskMinimizationEngine,
   getNumberColor,
   getNumberSize,
+  calculateVipProgress,
   Bet
 } from './rules';
 
@@ -146,3 +147,32 @@ test('runRiskMinimizationEngine picks outcome with minimum liability', () => {
   assert.ok(result.lowestLiability < 500);
   assert.ok([0, 1, 3].includes(result.winningNumber));
 });
+
+test('calculateVipProgress calculates tiers and percentages correctly', () => {
+  // Starting at 0 volume: Level 1, 0% towards Level 2 (target 5000)
+  const p0 = calculateVipProgress(0);
+  assert.equal(p0.currentLevel, 1);
+  assert.equal(p0.nextLevel, 2);
+  assert.equal(p0.progressPercent, 0);
+  assert.equal(p0.remainingToNext, 5000);
+
+  // At 2500 volume: Level 1, 50% towards Level 2
+  const p2500 = calculateVipProgress(2500);
+  assert.equal(p2500.currentLevel, 1);
+  assert.equal(p2500.nextLevel, 2);
+  assert.equal(p2500.progressPercent, 50);
+  assert.equal(p2500.remainingToNext, 2500);
+
+  // At 5000 volume: Reaches Level 2, 0% towards Level 3 (target 20000)
+  const p5000 = calculateVipProgress(5000);
+  assert.equal(p5000.currentLevel, 2);
+  assert.equal(p5000.nextLevel, 3);
+  assert.equal(p5000.progressPercent, 0);
+  assert.equal(p5000.remainingToNext, 15000);
+
+  // At 12500 volume: Level 2, 50% towards Level 3 ((12500 - 5000) / 15000 = 50%)
+  const p12500 = calculateVipProgress(12500);
+  assert.equal(p12500.currentLevel, 2);
+  assert.equal(p12500.progressPercent, 50);
+});
+
