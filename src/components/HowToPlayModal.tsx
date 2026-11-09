@@ -114,13 +114,13 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-lg bg-white border border-stone-200 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between max-h-[92vh] overflow-hidden relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="w-full max-w-lg bg-[#10243e] border border-[#1c406d] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between max-h-[92vh] overflow-hidden relative text-white">
         {/* Top Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-stone-200 shrink-0">
+        <div className="flex items-center justify-between pb-3 border-b border-[#1c406d] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center">
-              <BookOpen className="w-5 h-5 text-rose-600" />
+            <div className="w-9 h-9 rounded-xl bg-[#15325b] border border-[#1c406d] flex items-center justify-center">
+              <BookOpen className="w-5 h-5 text-[#23a8ff]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -129,7 +129,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                   {slides[currentSlide].badge}
                 </span>
               </div>
-              <p className="text-[11px] text-stone-500 font-medium">Master the WinGo 1-Minute Color Prediction</p>
+              <p className="text-[11px] text-stone-500 font-medium">Master the 5XBET 1-Minute Color Prediction</p>
             </div>
           </div>
           <button
@@ -561,19 +561,19 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
 
               <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between text-xs">
                 <span className="text-stone-600 font-medium">Ready to test your strategy?</span>
-                <span className="text-emerald-700 font-bold font-mono">₹5,000 Demo Balance Active</span>
+                <span className="text-emerald-700 font-bold font-mono">₹100 Starting Balance Active</span>
               </div>
             </div>
           )}
         </div>
 
         {/* Carousel Bottom Controls & Pagination */}
-        <div className="pt-3 border-t border-stone-200 flex items-center justify-between gap-3 shrink-0">
+        <div className="pt-3 border-t border-[#1c406d] flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             disabled={currentSlide === 0}
             onClick={handlePrev}
-            className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-3 py-2 rounded-xl bg-[#15325b] hover:bg-[#1c406d] text-slate-300 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed border border-[#1c406d]"
           >
             <ChevronLeft className="w-4 h-4" />
             Previous
@@ -588,7 +588,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                 onClick={() => handleJumpTo(idx)}
                 aria-label={`Jump to slide ${idx + 1}`}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
-                  currentSlide === idx ? 'w-6 bg-rose-500' : 'w-2 bg-stone-300 hover:bg-stone-400'
+                  currentSlide === idx ? 'w-6 bg-[#0099ff]' : 'w-2 bg-[#15325b] hover:bg-[#1c406d]'
                 }`}
               />
             ))}
@@ -597,7 +597,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
           <button
             type="button"
             onClick={handleNext}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 via-rose-600 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-bold text-xs shadow-xs flex items-center gap-1 transition-all cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] text-slate-950 font-black text-xs shadow-md flex items-center gap-1 transition-all cursor-pointer"
           >
             {currentSlide < slides.length - 1 ? (
               <>
@@ -605,7 +605,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                 <ChevronRight className="w-4 h-4" />
               </>
             ) : (
-              'Start Playing'
+              'Start Betting'
             )}
           </button>
         </div>

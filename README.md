@@ -7,21 +7,22 @@
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ecf8e.svg)](https://supabase.com/)
 [![Test Suite](https://img.shields.io/badge/Tests-8%20Passing-success.svg)](#-test-suite--verification)
 
-WinGo Royale is an enterprise-grade, high-concurrency color and number prediction platform inspired by the popular WinGo 1-Minute lottery game. Engineered with a bespoke **whitish-beige luxury casino aesthetic**, the platform features a real-time 60-second round cycle, a 55-second freeze lock, an intelligent operator risk-minimization engine, a procedural Web Audio synthesizer, full-stack Express backend APIs, Supabase ACID PostgreSQL stored procedures, and integrations for India's leading payment gateways (Cashfree & Razorpay).
+WinGo Royale is an enterprise-grade, high-concurrency color and number prediction platform inspired by the popular WinGo lottery game. Engineered with a bespoke **premium casino aesthetic**, the platform features a real-time round cycle (30s, 1m, 3m, 5m), a 5-second freeze lock, an intelligent operator risk-minimization engine, a procedural Web Audio synthesizer, full-stack Express backend APIs, Supabase ACID PostgreSQL database schema, automated dual responsive interfaces (Desktop Web Workstation & Mobile Phone App Interface), and payment ledger integrations (Razorpay & UPI/IMPS).
 
 ---
 
 ## 📑 Table of Contents
 
 1. [🌟 Complete Feature Breakdown](#-complete-feature-breakdown)
-   - [Real-Time Game Loop & Freeze Window](#1-real-time-game-loop--freeze-window)
-   - [Whitish-Beige Luxury Casino UI](#2-whitish-beige-luxury-casino-ui)
-   - [Interactive Bet Slip Drawer](#3-interactive-bet-slip-drawer)
-   - [Interactive 'How To Play' Tutorial Carousel](#4-interactive-how-to-play-tutorial-carousel)
-   - [VIP Loyalty & Volume Progression Bar](#5-vip-loyalty--volume-progression-bar)
-   - [Fintech Wallet: Deposit & Withdrawal](#6-fintech-wallet-deposit--withdrawal)
-   - [Game History, SVG Trend Chart & My Bets](#7-game-history-svg-trend-chart--my-bets)
-   - [Procedural Web Audio & Haptics Engine](#8-procedural-web-audio--haptics-engine)
+   - [Dual Responsive Interface: Web vs. Mobile Phone](#1-dual-responsive-interface-web-vs-mobile-phone)
+   - [Real-Time Game Loop & Freeze Window](#2-real-time-game-loop--freeze-window)
+   - [Refined Modern Casino UI](#3-refined-modern-casino-ui)
+   - [Interactive Bet Slip Drawer & Multipliers](#4-interactive-bet-slip-drawer--multipliers)
+   - [Interactive 'How To Play' Tutorial Carousel](#5-interactive-how-to-play-tutorial-carousel)
+   - [VIP Loyalty & Turnover Progression Bar](#6-vip-loyalty--turnover-progression-bar)
+   - [Fintech Wallet: Deposit & Withdrawal](#7-fintech-wallet-deposit--withdrawal)
+   - [Game History, SVG Trend Chart & My Bets](#8-game-history-svg-trend-chart--my-bets)
+   - [Procedural Web Audio Synthesizer](#9-procedural-web-audio-synthesizer)
 2. [🛠️ Developer Tools & Scripts](#️-developer-tools--scripts)
    - [CLI Commands & NPM Scripts](#cli-commands--npm-scripts)
    - [In-App Developer Tools & Debuggers](#in-app-developer-tools--debuggers)
@@ -34,7 +35,7 @@ WinGo Royale is an enterprise-grade, high-concurrency color and number predictio
 4. [🏗️ Architecture & Technology Stack](#️-architecture--technology-stack)
 5. [🌐 Backend API & Webhooks](#-backend-api--webhooks)
    - [Express Endpoints](#express-endpoints)
-   - [Webhook Signature Verification](#webhook-signature-verification)
+   - [Razorpay Webhook Verification](#razorpay-webhook-verification)
 6. [🗄️ Database Schema & ACID Stored Procedures](#️-database-schema--acid-stored-procedures)
    - [Database Entities](#database-entities)
    - [Atomic PL/pgSQL Procedures](#atomic-plpgsql-procedures)
@@ -46,55 +47,61 @@ WinGo Royale is an enterprise-grade, high-concurrency color and number predictio
 
 ## 🌟 Complete Feature Breakdown
 
-### 1. Real-Time Game Loop & Freeze Window
-- **1-Minute Round Cadence**: Continuous 60-second synchronized timer with real-time period ID generator (`YYYYMMDD` + 4-digit round sequence, e.g. `202611020421`).
-- **Circular SVG Countdown**: High-precision SVG radial ring depicting the remaining seconds in real time.
-- **55-Second Freeze Lock (Final 5s)**: At $t \le 5\text{s}$, the entire betting board locks with a frosted glass countdown overlay (`5, 4, 3, 2, 1`), warning siren, and disabled betting controls to eliminate front-running and arbitrage.
-- **Round Result Modal**: Dramatic celebratory popup detailing the winning number, color badges, Big/Small size, and individual user payouts with particle confetti.
+### 1. Dual Responsive Interface: Web vs. Mobile Phone
+- **Automatic Screen Real-Estate Adaptation**: The platform dynamically detects viewport capabilities via `useMediaQuery` (`breakpoint: 768px`) and swaps between two distinct interfaces:
+  - **Desktop Web Workstation (`>= 768px`)**: An expansive 12-column dual-pane layout. Left pane houses game mode selector tabs, the live circular countdown timer, and interactive color/size/number betting boards. Right pane houses the real-time SVG outcome trendline graph, historical round records, and active bet slips.
+  - **Mobile Phone App Interface (`< 768px`)**: Tailored thumb-friendly mobile layout designed for 360px–430px smartphone viewports. Features a horizontal game mode bar (30s, 1m, 3m, 5m), compact period card with digital countdown timer and recent ball badges, full-width thumb-accessible Color buttons (Green 2x, Violet 4.5x, Red 2x), Big/Small size triggers, a high-density 5x2 number grid with payout multiplier badges, and instant stake multipliers (x1, x5, x10, x20, x50, x100).
 
-### 2. Whitish-Beige Luxury Casino UI
-- **Refined Color Palette**: Hand-crafted whitish-beige theme using ivory, bone, and warm stone surfaces (`#F7F6F2`, `#FAF9F6`, `#EFECE6`, `#D8D2C2`) accented with regal burgundy and gold tones.
+### 2. Real-Time Game Loop & Freeze Window
+- **Multi-Cadence Round Intervals**: Supports 30-second, 1-minute, 3-minute, and 5-minute round cadences with synchronized period IDs (`YYYYMMDD` + 4-digit round sequence).
+- **High-Precision SVG Countdown Ring**: Radial countdown gauge visualizing remaining betting seconds with smooth SVG stroke animations.
+- **5-Second Freeze Lock**: When remaining time reaches $\le 5\text{s}$, the entire board enters freeze lock mode (`5, 4, 3, 2, 1`), warning sirens trigger, and betting controls are disabled to protect against front-running and arbitrage.
+- **Round Result Modal**: Celebratory modal displaying the winning number, color badges, Big/Small size, and calculated user payouts with particle confetti.
+
+### 3. Refined Modern Casino UI
+- **Whitish-Beige Warm Luxury Aesthetic**: Built with warm ivory, bone, and stone surfaces (`bg-[#fbfaf8]`, stone-200 borders, stone-900 typography).
 - **Dual-Color Split Badges**: Numbers `0` (Red + Violet) and `5` (Green + Violet) feature distinct linear gradient split-chip designs.
-- **Top Navigation Bar**: Live balance display, rapid deposit/withdrawal shortcuts, procedural sound toggle, and live winning announcement ticker.
-- **Bottom Navigation**: Sticky 4-tab bar (Home, Activity, Promotion, Account) with active state indicators.
+- **Responsive Top Header**: Live balance indicator, instant deposit/withdraw buttons, procedural audio toggle, and authenticated user profile chip.
+- **Bottom Navigation**: Sticky 4-tab bar (Game, Activity, Promotion, Account) with active state indicators.
 
-### 3. Interactive Bet Slip Drawer
+### 4. Interactive Bet Slip Drawer & Multipliers
 - **Quick Selection Tabs**: Green, Violet, Red, Big, Small, and Numbers 0–9.
-- **Bet Multipliers**: $\times 1$, $\times 5$, $\times 10$, $\times 20$, $\times 50$, $\times 100$.
-- **Preset Currency Chips**: ₹10, ₹100, ₹1,000, ₹10,000 with stepper controls ($\pm 1$) for custom increments.
+- **Stake Multipliers**: $\times 1$, $\times 5$, $\times 10$, $\times 20$, $\times 50$, $\times 100$.
+- **Preset Currency Chips**: ₹10, ₹100, ₹1,000, ₹5,000 with stepper controls ($\pm 1$) for custom increments.
 - **Live Net Calculation**: Shows gross bet, 2% platform commission deduction, actual contract value, and potential win payout before placing.
 - **Balance Safeguards**: Automatic validation against user wallet balance with instant deposit modal prompt if funds are insufficient.
 
-### 4. Interactive 'How To Play' Tutorial Carousel
-- Accessible from the header or info buttons.
-- Multi-step visual tutorial modal covering:
+### 5. Interactive 'How To Play' Tutorial Carousel
+- Accessible directly from the header help button.
+- 4-step visual carousel modal:
   - **Step 1: Betting Board & Selections** — Overview of Color bets, Number bets, and Big/Small options.
   - **Step 2: Multipliers & Payouts** — Mathematical explanation of the $9\times$, $2\times$, $4.5\times$, and $1.5\times$ multipliers.
-  - **Step 3: Round Timing & 55s Freeze** — The 60-second cycle, the critical 5-second freeze lock, and trade settlement.
+  - **Step 3: Round Timing & 5s Freeze** — The cycle, the critical 5-second freeze lock, and trade settlement.
   - **Step 4: Special Split Colors (0 & 5)** — Explains the unique rules for `0` (Red + Violet) and `5` (Green + Violet).
 
-### 5. VIP Loyalty & Volume Progression Bar
+### 6. VIP Loyalty & Turnover Progression Bar
 - **10 VIP Tiers**: Progressive loyalty rewards scaling from VIP 1 to VIP 10.
 - **Visual Progress Bar**: Real-time progress bar in the **Account** tab calculating current turnover volume vs. the next tier threshold.
 - **Tier Perks**: Automatic calculation of required volume, rebate multipliers, priority payout status, and dedicated VIP badges.
 
-### 6. Fintech Wallet: Deposit & Withdrawal
+### 7. Fintech Wallet: Deposit & Withdrawal
+- **Starting Balance**: Every new registered player starts with **₹100.00 INR**.
 - **Deposit Modal**:
   - Dynamic **UPI QR Code generator** with `upi://pay` deep-links for Google Pay, PhonePe, and Paytm.
   - Quick deposit packages: ₹100, ₹500, ₹1,000, ₹5,000, ₹10,000 with tiered promotional bonuses (+2% to +10%).
-  - Direct integration ready for **Cashfree Payment Gateway** and **Razorpay**.
+  - Database-ready **Razorpay Payment Gateway** webhook stub.
 - **Withdraw Modal**:
   - Real-time balance verification and live calculation of 3% TDS / platform handling fee.
   - Payout destinations: Bank Transfer (Account Number + IFSC) and UPI VPA (`username@bank`).
-  - Validation ensures withdrawal amounts respect minimum requirements and available balances.
+  - Validation ensures withdrawal amounts respect minimum requirements (₹110.00) and available balances.
 
-### 7. Game History, SVG Trend Chart & My Bets
+### 8. Game History, SVG Trend Chart & My Bets
 - **Game History Table**: Lists past round periods, winning numbers, split color badges, and Big/Small results.
 - **SVG Trend Polyline Chart**: Visual trend graph plotting the sequential trajectory of outcomes (0–9) across recent rounds.
 - **My Bets Ledger**: Personal round-by-round transaction log displaying bet target, contract amount, won/lost status, and credit payouts.
 
-### 8. Procedural Web Audio & Haptics Engine
-- Synthesizes audio natively using browser **Web Audio API** (zero MP3/WAV assets required):
+### 9. Procedural Web Audio Synthesizer
+- Synthesizes audio natively using browser **Web Audio API** (zero external MP3/WAV assets required):
   - **Countdown Tick**: High-frequency sine pip during the countdown.
   - **Freeze Warning Alarm**: Dual-tone sawtooth siren at $t \le 5\text{s}$.
   - **Chip Click**: Tactile acoustic impulse when clicking betting chips.
@@ -115,20 +122,15 @@ WinGo Royale is an enterprise-grade, high-concurrency color and number predictio
 | `npm run build` | **Production Build** | Compiles TypeScript and creates optimized Vite production bundle in `/dist`. |
 | `npm start` | **Production Server** | Starts Express production server hosting the static client bundle and live API. |
 | `npm run lint` | **Typecheck Codebase** | Runs TypeScript compiler in no-emit mode (`tsc --noEmit`) to verify types. |
-| `npm run clean` | **Clean Build Artifacts**| Deletes `/dist` and transient output files. |
 
 ### In-App Developer Tools & Debuggers
 
-1. **Balance Reset Tool**:
-   - Location: Header balance bar and Account tab.
-   - Action: Click the reload icon to instantly reset demo funds to ₹5,000 without refreshing or losing state.
-2. **Instant Demo Login Preset**:
-   - Location: Member Sign-In Modal (`AuthModal.tsx`).
-   - Action: Click **"Use Quick Demo Login"** to bypass external OTP/OAuth providers for rapid local frontend testing.
-3. **Simulated High-Concurrency Bot Engine (`mockData.ts`)**:
-   - Periodically injects synthetic concurrent bets across colors, sizes, and numbers to simulate an active gaming floor.
-4. **Dev Server API Health Inspection**:
-   - Inspect live server status, environment, and Supabase connectivity via terminal:
+1. **Instant Demo Mode**:
+   - Frictionless local testing sandbox allowing immediate exploration without requiring external third-party logins.
+2. **Simulated High-Concurrency Bot Engine (`mockData.ts`)**:
+   - Injects realistic concurrent bets across colors, sizes, and numbers to simulate an active casino gaming floor.
+3. **Dev Server API Health Inspection**:
+   - Inspect live server status, environment, and Supabase connectivity:
      ```bash
      curl -s http://localhost:3000/api/health
      ```
@@ -139,29 +141,22 @@ WinGo Royale is an enterprise-grade, high-concurrency color and number predictio
 # 1. Health & Database Connectivity Check
 curl -X GET http://localhost:3000/api/health
 
-# 2. Test Cashfree Order Creation
-curl -X POST http://localhost:3000/api/payments/cashfree/create-order \
-  -H "Content-Type: application/json" \
-  -d '{"amount": 500, "customerPhone": "9876543210", "customerName": "Test Player"}'
-
-# 3. Simulate Cashfree Webhook Success Notification
-curl -X POST http://localhost:3000/api/payments/cashfree/webhook \
+# 2. Test Razorpay Payment Webhook Simulation
+curl -X POST http://localhost:3000/api/payments/razorpay/webhook \
   -H "Content-Type: application/json" \
   -d '{
-    "data": {
-      "order": {
-        "order_id": "test_order_123",
-        "order_amount": 1000,
-        "customer_details": { "customer_id": "demo-user-id" }
-      },
-      "payment": { "payment_status": "SUCCESS" }
+    "event": "payment.captured",
+    "payload": {
+      "payment": {
+        "entity": {
+          "id": "pay_test_123",
+          "amount": 50000,
+          "status": "captured",
+          "notes": { "user_id": "YOUR_USER_UUID" }
+        }
+      }
     }
   }'
-
-# 4. Test Automated Withdrawal Transfer Payout
-curl -X POST http://localhost:3000/api/payouts/instant-transfer \
-  -H "Content-Type: application/json" \
-  -d '{"withdrawalId": "w_123", "amount": 500, "transferMode": "UPI", "vpa": "player@okhdfcbank"}'
 ```
 
 ### Browser Automation & Verification
@@ -209,27 +204,33 @@ $$N^* = \arg\min_{n \in \{0,\dots,9\}} L(n)$$
 ├── index.html                  # HTML5 Entry Point with SEO & OpenGraph meta tags
 ├── src/
 │   ├── main.tsx                # React DOM root mounting
-│   ├── App.tsx                 # Core game state coordinator, round loop, tabs
+│   ├── App.tsx                 # Core game state coordinator, round loop, dual views
 │   ├── index.css               # Tailwind CSS v4 styling rules
 │   ├── components/
-│   │   ├── AuthModal.tsx       # Phone OTP, Google OAuth & Demo login modal
+│   │   ├── AuthModal.tsx       # Supabase Email & Google OAuth modal
 │   │   ├── BetSlipModal.tsx    # Bottom betting drawer with chips & multipliers
+│   │   ├── BettingGrid.tsx     # Desktop betting board (colors, numbers, sizes)
 │   │   ├── DepositModal.tsx    # UPI QR generator & payment gateway interface
-│   │   ├── Header.tsx          # Navigation, balance reset, sound toggle, VIP
+│   │   ├── Header.tsx          # Responsive navigation, wallet pill, sound, VIP
 │   │   ├── HistoryAndStats.tsx # Game history, SVG trendline, My Bets table
 │   │   ├── HowToPlayModal.tsx  # 4-step interactive tutorial carousel
+│   │   ├── MobileGameView.tsx  # Dedicated mobile phone app interface
 │   │   ├── RoundResultModal.tsx# Result announcement & payout celebration modal
+│   │   ├── RoundTimerCard.tsx  # Radial timer and freeze lock display
 │   │   └── WithdrawModal.tsx   # Bank & UPI withdrawal drawer with TDS breakdown
+│   ├── hooks/
+│   │   └── useMediaQuery.ts    # Reactive viewport breakpoint detection hook
 │   ├── game/
 │   │   ├── rules.ts            # Decoupled pure game engine, VIP, and risk logic
 │   │   └── rules.test.ts       # 8 unit test suites running via node:test
 │   ├── lib/
-│   │   └── supabase.ts         # Supabase client, auth helpers, demo fallbacks
+│   │   └── supabase.ts         # Supabase client, auth helpers, and DB persistence
 │   └── utils/
 │       ├── audio.ts            # Web Audio API procedural synthesizer
-│       └── mockData.ts         # Initial historical seeds & bot simulation traffic
+│       ├── mockData.ts         # Initial historical seeds & bot simulation traffic
+│       └── storage.ts          # Local fallback storage and state management
 ├── supabase/
-│   └── schema.sql              # ACID PostgreSQL tables, RLS policies, stored procedures
+│   └── schema.sql              # PostgreSQL tables, RLS policies, stored procedures
 └── package.json                # Project dependencies and CLI scripts
 ```
 
@@ -243,99 +244,67 @@ The full-stack Express server (`server.ts`) handles API routes while serving the
 
 1. **`GET /api/health`**
    - Returns server health, active environment, and Supabase connection flag.
-2. **`POST /api/payments/cashfree/create-order`**
-   - Creates a transaction order with Cashfree Payment Gateway.
-   - Generates dynamic `payment_session_id` for client checkout.
-3. **`POST /api/payments/cashfree/webhook`**
-   - Listens for asynchronous payment status events (`SUCCESS`, `FAILED`).
-   - Verifies the signature using `CASHFREE_SECRET_KEY` via HMAC-SHA256 (`x-webhook-signature`).
-   - Calls the `credit_wallet_deposit` database procedure to atomically credit the user's wallet.
-4. **`POST /api/payments/razorpay/webhook`**
-   - Alternative webhook handler for Razorpay deposits.
+2. **`POST /api/payments/razorpay/webhook`**
+   - Webhook handler for Razorpay deposits.
    - Validates `x-razorpay-signature` against `RAZORPAY_WEBHOOK_SECRET`.
-5. **`POST /api/payouts/instant-transfer`**
-   - Dispatches automated payouts to user bank accounts or UPI VPAs using Cashfree Instant Payouts.
+   - Idempotently credits user wallet via Supabase `credit_wallet_deposit` RPC.
 
 ---
 
 ## 🗄️ Database Schema & ACID Stored Procedures
 
-Located in `supabase/schema.sql`, the PostgreSQL schema ensures complete financial integrity and transaction atomicity:
+Located in `supabase/schema.sql`, the PostgreSQL schema ensures complete financial integrity and transaction atomicity across 6 core tables:
 
 ### Database Entities
-- `profiles`: User identity, phone number, display name, avatar, and VIP tier (1–10).
-- `wallets`: Wallet balance in INR, locked balance (for pending withdrawals), and cumulative turnover volume.
-- `rounds`: Period ID, round state (`active`, `frozen`, `completed`), winning outcome (number, color, size).
-- `bets`: Placed bets, category, contract amount, result status (`pending`, `won`, `lost`), payout credit.
-- `wallet_transactions`: Double-entry audit ledger (`deposit`, `bet_placed`, `bet_payout`, `withdrawal`, `bonus`).
-- `withdrawals`: Withdrawal requests, payout channel (Bank / UPI), account details, and processing status.
+- **`public.profiles`**: User identity, UID, full name, avatar URL, VIP level (1–10), cumulative turnover volume, and timestamps.
+- **`public.wallets`**: User wallet balance in INR (default ₹100.00), locked balance for withdrawals, currency, and updated timestamp.
+- **`public.rounds`**: Period ID, game mode (30s, 1m, 3m, 5m), status (`betting`, `locked`, `settled`, `cancelled`), winning number/color/size, total pool, total payout, house profit.
+- **`public.bets`**: User ID, round ID, category (`color`, `number`, `size`), target selection, points, multiplier, potential payout, status (`pending`, `won`, `lost`, `refunded`), payout amount.
+- **`public.wallet_transactions`**: Double-entry ledger (`deposit`, `withdrawal`, `bet_debit`, `bet_payout`, `bonus`, `refund`), amount, balance before, balance after, reference ID, gateway.
+- **`public.withdrawals`**: User ID, amount (minimum ₹110.00), payout mode (`UPI`, `IMPS`), payout target, gateway transfer ID, status (`pending`, `processing`, `completed`, `rejected`).
 
 ### Atomic PL/pgSQL Procedures
 - **`place_user_bet(...)`**:
   - Employs `SELECT ... FOR UPDATE` row-level locks on the user's wallet to prevent race conditions.
-  - Verifies the round is currently `active` (rejects bets during the 55s freeze state).
+  - Verifies the round is currently `active` (rejects bets during the 5s freeze state).
   - Deducts funds, logs an audit transaction, increments player turnover, and automatically evaluates VIP tier promotions.
 - **`credit_wallet_deposit(...)`**:
   - Idempotently credits the player's balance upon receiving a validated gateway webhook.
 - **`request_user_withdrawal(...)`**:
   - Moves funds from `balance_inr` to `locked_inr` while payout processing is underway.
 - **`handle_new_user()`**:
-  - Automatically provisions a user profile and ₹5,000 demo wallet upon sign-up.
+  - Automatically provisions a user profile, a **₹100.00 INR** initial wallet, and a welcome bonus transaction upon user registration.
 
 ---
 
 ## 🔐 Authentication System
 
-- **Phone OTP Sign-In**: Authentic India mobile login flow (+91 prefix). Designed for MSG91 or Twilio SMS backends.
-- **Google OAuth 2.0**: Single-click sign-in via Google accounts.
-- **Quick Demo Login**: Frictionless sandbox mode allowing instant testing without external provider credentials.
-- **Session Auto-Sync**: Persistent token storage with automated token refresh.
+- **Email & Password Authentication**: Standard email sign-up and sign-in directly via Supabase Auth.
+- **Google OAuth 2.0**: Direct sign-in using Google accounts with automatic profile avatar synchronization.
+- **Session Auto-Sync**: Persistent token storage with automated token refresh and real-time state synchronization.
 
 ---
 
 ## 🚀 Getting Started & Environment Setup
 
-### 1. Prerequisites
-- Node.js $\ge 20.0.0$
-- NPM $\ge 10.0.0$
-
-### 2. Installation
+### 1. Installation
 ```bash
-git clone <repository-url>
-cd wingo-royale
 npm install
 ```
 
-### 3. Environment Configuration
-Copy `.env.example` to `.env`:
+### 2. Environment Configuration
+Set up your `.env` file using `.env.example`:
 ```bash
-cp .env.example .env
+VITE_SUPABASE_URL="https://fvxfzajtisnuzwnuwfki.supabase.co"
+VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_ECjl8dG0bI9QgyVLLJoICg_Dxs6qmLe"
 ```
 
-| Environment Variable | Description | Default / Example |
-| :--- | :--- | :--- |
-| `PORT` | Dev and production server port | `3000` |
-| `APP_URL` | Base application URL | `http://localhost:3000` |
-| `VITE_SUPABASE_URL` | Supabase Project API URL | `https://your-project.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | Public Supabase Anon Key | `eyJhbGciOi...` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Privileged Service Role Key | `eyJhbGciOi...` |
-| `CASHFREE_APP_ID` | Cashfree PG Merchant App ID | `CF_APP_ID_HERE` |
-| `CASHFREE_SECRET_KEY` | Cashfree PG Merchant Secret Key | `CF_SECRET_KEY_HERE` |
-| `CASHFREE_ENV` | Cashfree Mode (`TEST` or `PROD`) | `TEST` |
-| `CASHFREE_PAYOUT_CLIENT_ID` | Cashfree Instant Payouts Client ID | `CF_PAYOUT_CLIENT_ID` |
-| `CASHFREE_PAYOUT_SECRET` | Cashfree Instant Payouts Secret | `CF_PAYOUT_SECRET` |
-| `RAZORPAY_KEY_ID` | Razorpay Merchant Key ID | `rzp_test_...` |
-| `RAZORPAY_KEY_SECRET` | Razorpay Merchant Secret Key | `your_secret` |
-| `MSG91_AUTH_KEY` | MSG91 SMS Gateway Auth Key | `your_msg91_key` |
-
-*(Note: The app will automatically run in local sandbox demo mode if API keys are left blank).*
-
-### 4. Deploy Database Schema
-1. Open the [Supabase Dashboard](https://supabase.com).
+### 3. Deploy Database Schema
+1. Open your [Supabase Dashboard](https://supabase.com).
 2. Navigate to **SQL Editor**.
 3. Paste the contents of `supabase/schema.sql` and click **Run**.
 
-### 5. Launch the Application
+### 4. Launch the Application
 ```bash
 npm run dev
 ```

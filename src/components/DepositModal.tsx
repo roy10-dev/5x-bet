@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, CheckCircle, CreditCard, Smartphone } from 'lucide-react';
+import { X, CheckCircle, CreditCard, Smartphone, ShieldCheck, Zap, QrCode } from 'lucide-react';
 import { sounds } from '../utils/audio';
 
 interface DepositModalProps {
@@ -13,14 +13,14 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   onClose,
   onDepositSuccess,
 }) => {
-  const [tab, setTab] = useState<'upi' | 'card'>('upi');
-  const [amount, setAmount] = useState<number>(1000);
-  const [customAmount, setCustomAmount] = useState<string>('1000');
+  const [tab, setTab] = useState<'upi' | 'razorpay' | 'card'>('upi');
+  const [amount, setAmount] = useState<number>(500);
+  const [customAmount, setCustomAmount] = useState<string>('500');
   const [upiId, setUpiId] = useState<string>('player@okhdfcbank');
 
   // Card fields
   const [cardNumber, setCardNumber] = useState<string>('4532 •••• •••• 9924');
-  const [cardHolder, setCardHolder] = useState<string>('VIP MEMBER');
+  const [cardHolder, setCardHolder] = useState<string>('5XBET VIP MEMBER');
   const [cardExpiry, setCardExpiry] = useState<string>('08/29');
   const [cardCvv, setCardCvv] = useState<string>('821');
 
@@ -29,7 +29,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
   if (!isOpen) return null;
 
-  const presets = [100, 500, 1000, 2000, 5000, 10000];
+  const presets = [100, 300, 500, 1000, 2000, 5000];
 
   const handlePresetSelect = (val: number) => {
     sounds.playClick();
@@ -54,25 +54,33 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
     setTimeout(() => {
       setIsProcessing(false);
-      const methodLabel = tab === 'upi' ? `UPI (${upiId})` : 'Card Payment';
+      let methodLabel = `UPI Instant (${upiId})`;
+      if (tab === 'razorpay') methodLabel = 'Razorpay Gateway';
+      else if (tab === 'card') methodLabel = 'Card / Netbanking';
+
       sounds.playWin();
       onDepositSuccess(amount, methodLabel);
-      setSuccessNotice(`₹${amount.toLocaleString()} added to wallet`);
+      setSuccessNotice(`₹${amount.toLocaleString()} added to your wallet!`);
       setTimeout(() => {
         setSuccessNotice(null);
         onClose();
-      }, 1000);
-    }, 700);
+      }, 1200);
+    }, 600);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-white border border-stone-200 rounded-2xl p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="w-full max-w-md bg-[#10243e] border border-[#1c406d] rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-white">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-stone-100">
-          <div>
-            <h3 className="font-bold text-stone-900 text-base">Deposit Funds</h3>
-            <p className="text-xs text-stone-500">Select payment channel and amount</p>
+        <div className="flex items-center justify-between pb-3 border-b border-[#1c406d]">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-[#8bc53f] text-slate-950 flex items-center justify-center font-black text-xs">
+              ₹
+            </div>
+            <div>
+              <h3 className="font-extrabold text-white text-base">Deposit Funds</h3>
+              <p className="text-[11px] text-slate-400">Instant credit · 0% transaction fee</p>
+            </div>
           </div>
           <button
             type="button"
@@ -80,7 +88,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
               sounds.playClick();
               onClose();
             }}
-            className="w-8 h-8 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-[#15325b] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -88,18 +96,18 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
         {successNotice ? (
           <div className="py-8 flex flex-col items-center justify-center text-center space-y-2">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle className="w-6 h-6" />
+            <div className="w-14 h-14 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-emerald-400 flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+              <CheckCircle className="w-8 h-8" />
             </div>
-            <div className="text-base font-bold text-stone-900">{successNotice}</div>
-            <p className="text-xs text-stone-500">Wallet balance updated.</p>
+            <div className="text-lg font-black text-white">{successNotice}</div>
+            <p className="text-xs text-slate-400">Balance updated & ready for betting.</p>
           </div>
         ) : (
           <form onSubmit={handleDeposit} className="space-y-4">
             {/* Amount Selection */}
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-2">
-                Deposit Amount (₹)
+              <label className="block text-xs font-bold text-slate-300 mb-2 uppercase tracking-wider">
+                Select Amount (₹ INR)
               </label>
               <div className="grid grid-cols-3 gap-2 mb-2.5">
                 {presets.map((val) => (
@@ -107,10 +115,10 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                     key={val}
                     type="button"
                     onClick={() => handlePresetSelect(val)}
-                    className={`py-2 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                    className={`py-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
                       amount === val
-                        ? 'bg-stone-900 text-white shadow-2xs'
-                        : 'bg-stone-50 text-stone-700 hover:bg-stone-100 border border-stone-200/80'
+                        ? 'bg-[#0099ff] text-white shadow-[0_0_10px_rgba(0,153,255,0.4)] border border-[#0099ff]'
+                        : 'bg-[#15325b] text-slate-300 hover:text-white hover:bg-[#1c406d] border border-[#1c406d]'
                     }`}
                   >
                     ₹{val.toLocaleString()}
@@ -118,114 +126,148 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center rounded-lg bg-white border border-stone-300 focus-within:border-stone-900 overflow-hidden">
-                <span className="px-3 py-2 text-stone-500 font-semibold text-xs border-r border-stone-200 bg-stone-50">
+              <div className="flex items-center rounded-xl bg-[#0b192c] border border-[#1c406d] focus-within:border-[#0099ff] overflow-hidden">
+                <span className="px-3.5 py-2 text-slate-400 font-bold text-xs border-r border-[#1c406d] bg-[#15325b]/50">
                   ₹
                 </span>
                 <input
                   type="text"
                   value={customAmount}
                   onChange={handleCustomChange}
-                  placeholder="Enter amount"
-                  className="w-full px-3 py-2 text-stone-900 font-mono text-sm focus:outline-hidden"
+                  placeholder="Enter custom amount"
+                  className="w-full px-3 py-2 text-white font-mono font-bold text-sm bg-transparent focus:outline-hidden"
                 />
               </div>
             </div>
 
             {/* Payment Method Selector */}
             <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-2">
+              <label className="block text-xs font-bold text-slate-300 mb-2 uppercase tracking-wider">
                 Payment Channel
               </label>
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 border border-stone-200/70 text-xs font-semibold">
+              <div className="grid grid-cols-3 p-1 rounded-xl bg-[#0b192c] border border-[#1c406d] text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setTab('upi')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     tab === 'upi'
-                      ? 'bg-white text-stone-900 shadow-2xs'
-                      : 'text-stone-500 hover:text-stone-900'
+                      ? 'bg-[#0099ff] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
-                  <span>UPI Payment</span>
+                  <span>Instant UPI</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('razorpay')}
+                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    tab === 'razorpay'
+                      ? 'bg-[#0099ff] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Razorpay</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTab('card')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     tab === 'card'
-                      ? 'bg-white text-stone-900 shadow-2xs'
-                      : 'text-stone-500 hover:text-stone-900'
+                      ? 'bg-[#0099ff] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
                   }`}
                 >
                   <CreditCard className="w-3.5 h-3.5" />
-                  <span>Card / Netbanking</span>
+                  <span>Card / Net</span>
                 </button>
               </div>
             </div>
 
             {/* UPI View */}
-            {tab === 'upi' ? (
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-stone-700">
-                  VPA / UPI ID
-                </label>
+            {tab === 'upi' && (
+              <div className="space-y-2 bg-[#0b192c] p-3 rounded-xl border border-[#1c406d]">
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span className="font-semibold">VPA / UPI Handle</span>
+                  <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-500/40">
+                    GPay / PhonePe / Paytm
+                  </span>
+                </div>
                 <input
                   type="text"
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
                   placeholder="username@bank"
-                  className="w-full px-3 py-2 text-stone-900 font-mono text-xs rounded-lg border border-stone-300 focus:outline-hidden focus:border-stone-900"
+                  className="w-full px-3 py-2 text-white font-mono text-xs rounded-lg border border-[#1c406d] bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
                 />
               </div>
-            ) : (
-              <div className="space-y-2.5">
+            )}
+
+            {/* Razorpay View */}
+            {tab === 'razorpay' && (
+              <div className="space-y-2 bg-[#0b192c] p-3 rounded-xl border border-[#1c406d] text-xs">
+                <div className="flex items-center justify-between text-slate-300">
+                  <span className="font-bold">Razorpay Test Gateway</span>
+                  <span className="text-[10px] text-cyan-300 font-mono bg-[#15325b] px-2 py-0.5 rounded border border-[#1c406d]">
+                    Key: rzp_test_***
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Sandbox active. No webhook secret required for testing; transactions credit your balance immediately.
+                </p>
+              </div>
+            )}
+
+            {/* Card View */}
+            {tab === 'card' && (
+              <div className="space-y-2.5 bg-[#0b192c] p-3 rounded-xl border border-[#1c406d]">
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
                     Card Number
                   </label>
                   <input
                     type="text"
                     value={cardNumber}
                     onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full px-3 py-2 text-stone-900 font-mono text-xs rounded-lg border border-stone-300 focus:outline-hidden focus:border-stone-900"
+                    className="w-full px-3 py-2 text-white font-mono text-xs rounded-lg border border-[#1c406d] bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">
-                      Expiry
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Expiry Date
                     </label>
                     <input
                       type="text"
                       value={cardExpiry}
                       onChange={(e) => setCardExpiry(e.target.value)}
-                      className="w-full px-3 py-2 text-stone-900 font-mono text-xs rounded-lg border border-stone-300 focus:outline-hidden focus:border-stone-900"
+                      className="w-full px-3 py-2 text-white font-mono text-xs rounded-lg border border-[#1c406d] bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">
-                      CVV
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      CVV Code
                     </label>
                     <input
                       type="password"
                       maxLength={4}
                       value={cardCvv}
                       onChange={(e) => setCardCvv(e.target.value)}
-                      className="w-full px-3 py-2 text-stone-900 font-mono text-xs rounded-lg border border-stone-300 focus:outline-hidden focus:border-stone-900"
+                      className="w-full px-3 py-2 text-white font-mono text-xs rounded-lg border border-[#1c406d] bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
                     />
                   </div>
                 </div>
               </div>
             )}
 
+            {/* 1xBet Action Button */}
             <button
               type="submit"
               disabled={isProcessing || amount <= 0}
-              className="w-full h-11 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+              className="w-full h-11 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] active:scale-[0.99] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 shadow-[0_0_15px_rgba(139,197,63,0.4)] flex items-center justify-center gap-2"
             >
-              {isProcessing ? 'Processing Transaction...' : `Deposit ₹${amount.toLocaleString()}`}
+              {isProcessing ? 'Processing Transaction...' : `Deposit ₹${amount.toLocaleString()} Now`}
             </button>
           </form>
         )}

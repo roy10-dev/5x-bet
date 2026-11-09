@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE TABLE IF NOT EXISTS public.wallets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID UNIQUE NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-    balance_inr NUMERIC(14, 2) NOT NULL DEFAULT 5000.00 CHECK (balance_inr >= 0),
+    balance_inr NUMERIC(14, 2) NOT NULL DEFAULT 100.00 CHECK (balance_inr >= 0),
     locked_inr NUMERIC(14, 2) NOT NULL DEFAULT 0.00 CHECK (locked_inr >= 0),
     currency VARCHAR(3) NOT NULL DEFAULT 'INR',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS public.wallet_transactions (
     balance_before NUMERIC(14, 2) NOT NULL,
     balance_after NUMERIC(14, 2) NOT NULL,
     reference_id VARCHAR(100),
-    gateway VARCHAR(30), -- 'cashfree', 'razorpay', 'internal'
+    gateway VARCHAR(30), -- 'razorpay', 'upi', 'internal'
     details TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
@@ -173,13 +173,13 @@ BEGIN
         0.00
     );
 
-    -- Provision initial wallet (₹5,000 promo demo balance for user satisfaction)
+    -- Provision initial wallet (₹100 initial balance for new members)
     INSERT INTO public.wallets (user_id, balance_inr, locked_inr, currency)
-    VALUES (NEW.id, 5000.00, 0.00, 'INR');
+    VALUES (NEW.id, 100.00, 0.00, 'INR');
 
     -- Insert ledger record
     INSERT INTO public.wallet_transactions (user_id, type, amount, balance_before, balance_after, reference_id, details)
-    VALUES (NEW.id, 'bonus', 5000.00, 0.00, 5000.00, 'WELCOME_PROMO_' || new_uid, 'Welcome Signup Credit');
+    VALUES (NEW.id, 'bonus', 100.00, 0.00, 100.00, 'WELCOME_BONUS_' || new_uid, 'Welcome Signup Credit');
 
     RETURN NEW;
 END;

@@ -11,16 +11,16 @@ export interface WalletTransaction {
 }
 
 const STORAGE_KEYS = {
-  BALANCE: 'wingo_wallet_balance_v1',
-  USER_BETS: 'wingo_user_bets_v1',
+  BALANCE: 'wingo_wallet_balance_v2',
+  USER_BETS: 'wingo_user_bets_v2',
   HISTORY: 'wingo_round_history_v1',
-  TRANSACTIONS: 'wingo_transactions_v1',
+  TRANSACTIONS: 'wingo_transactions_v2',
   SOUND_ENABLED: 'wingo_sound_enabled_v1',
-  BET_VOLUME: 'wingo_total_bet_volume_v1',
+  BET_VOLUME: 'wingo_total_bet_volume_v2',
 };
 
-const DEFAULT_BALANCE = 5000.0;
-const DEFAULT_BET_VOLUME = 1850.0;
+const DEFAULT_BALANCE = 100.0;
+const DEFAULT_BET_VOLUME = 0.0;
 
 export function loadTotalBetVolume(): number {
   try {
@@ -75,9 +75,9 @@ export function loadTransactions(): WalletTransaction[] {
     {
       id: 'tx-seed-1',
       type: 'deposit',
-      amount: 5000,
-      balanceAfter: 5000,
-      method: 'UPI Instant Welcome Bonus',
+      amount: 100,
+      balanceAfter: 100,
+      method: 'Welcome Credit',
       details: 'Welcome bonus credit to account',
       timestamp: Date.now() - 3600000,
     },

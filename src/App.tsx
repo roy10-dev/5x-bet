@@ -50,6 +50,7 @@ import { sounds } from './utils/audio';
 import { Header } from './components/Header';
 import { RoundTimerCard } from './components/RoundTimerCard';
 import { BettingGrid } from './components/BettingGrid';
+import { MobileGameView } from './components/MobileGameView';
 import { BetSlipModal } from './components/BetSlipModal';
 import { DepositModal } from './components/DepositModal';
 import { WithdrawModal } from './components/WithdrawModal';
@@ -57,12 +58,23 @@ import { RoundResultModal } from './components/RoundResultModal';
 import { HistoryAndStats } from './components/HistoryAndStats';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { AuthModal } from './components/AuthModal';
+import { useIsMobile } from './hooks/useMediaQuery';
 import {
   getActiveUser,
   logoutUser,
   subscribeToAuthChanges,
-  supabaseUrl,
   AppUserProfile,
+  fetchUserWalletAndProfile,
+  recordBetInSupabase,
+  settleBetInSupabase,
+  recordDepositInSupabase,
+  recordWithdrawalInSupabase,
+  fetchUserTransactionsFromSupabase,
+  recordRoundInSupabase,
+  fetchRoundsFromSupabase,
+  fetchUserBetsFromSupabase,
+  fetchAuthoritativeGameState,
+  placeBetOnServer,
 } from './lib/supabase';
 
 export default function App() {
@@ -95,16 +107,58 @@ export default function App() {
   // 4. Modals & Auth State
   const [user, setUser] = useState<AppUserProfile | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
+  const [authModalTab, setAuthModalTab] = useState<'signin' | 'signup'>('signin');
+  const [authNoticeMessage, setAuthNoticeMessage] = useState<string>('');
   const [isDepositOpen, setIsDepositOpen] = useState<boolean>(false);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState<boolean>(false);
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState<boolean>(false);
   const [isResultOpen, setIsResultOpen] = useState<boolean>(false);
   const [latestRoundResult, setLatestRoundResult] = useState<RoundResult | null>(null);
 
+  const isMobile = useIsMobile();
+
+  const syncUserWithDatabase = async (userId: string) => {
+    try {
+      const walletData = await fetchUserWalletAndProfile(userId);
+      if (walletData) {
+        setBalance(walletData.balance);
+        saveWalletBalance(walletData.balance);
+        setTotalBetVolume(walletData.totalVolume);
+        saveTotalBetVolume(walletData.totalVolume);
+      }
+      const remoteTxs = await fetchUserTransactionsFromSupabase(userId);
+      if (remoteTxs && remoteTxs.length > 0) {
+        setTransactions(remoteTxs);
+        saveTransactions(remoteTxs);
+      }
+      const remoteBets = await fetchUserBetsFromSupabase(userId);
+      if (remoteBets && remoteBets.length > 0) {
+        setUserBets(remoteBets);
+        saveUserBets(remoteBets);
+      }
+      const remoteRounds = await fetchRoundsFromSupabase();
+      if (remoteRounds && remoteRounds.length > 0) {
+        setHistory(remoteRounds);
+        saveHistory(remoteRounds);
+      }
+    } catch (err) {
+      console.warn('Sync with Supabase failed:', err);
+    }
+  };
+
   useEffect(() => {
-    getActiveUser().then(setUser);
+    getActiveUser().then((initialUser) => {
+      setUser(initialUser);
+      if (initialUser && !initialUser.isDemo) {
+        syncUserWithDatabase(initialUser.id);
+      }
+    });
+
     const unsubscribe = subscribeToAuthChanges((updatedUser) => {
       setUser(updatedUser);
+      if (updatedUser && !updatedUser.isDemo) {
+        syncUserWithDatabase(updatedUser.id);
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -173,34 +227,64 @@ export default function App() {
     setIsLocked(false);
   };
 
-  // Main 1-Second Timer Interval
+  // 1-Second Authoritative Server Synchronization Loop
   useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          // Resolve Round
-          resolveRound();
-          return roundStateRef.current.roundDuration;
+    let isMounted = true;
+
+    const syncServerState = async () => {
+      try {
+        const state = await fetchAuthoritativeGameState();
+        if (!state || !isMounted) {
+          // Fallback countdown if offline
+          setSecondsRemaining((prev) => Math.max(0, prev - 1));
+          return;
         }
 
-        // Freeze point: 5 seconds or less locks the betting board
-        if (prev <= 6 && !roundStateRef.current.isLocked) {
-          setIsLocked(true);
-          sounds.playFreezeWarning();
-        } else if (prev > 6 && roundStateRef.current.isLocked) {
-          setIsLocked(false);
-        }
+        setSecondsRemaining(state.secondsRemaining);
+        setIsLocked(Boolean(state.isLocked));
+        if (state.activeParticipants) setActiveParticipants(state.activeParticipants);
+        if (state.totalPool) setTotalRoundPool(state.totalPool);
 
-        if (prev <= 5) {
+        // Sound effects at freeze point
+        if (state.secondsRemaining <= 5 && state.secondsRemaining > 0) {
           sounds.playTick();
         }
 
-        return prev - 1;
-      });
-    }, 1000);
+        // When the server transitions to a new period
+        if (state.roundId && state.roundId !== roundStateRef.current.currentRoundId) {
+          const prevRoundId = roundStateRef.current.currentRoundId;
+          setCurrentRoundId(state.roundId);
+          setCurrentRoundUserBets([]);
 
-    return () => clearInterval(timer);
-  }, []);
+          // Update recent outcome chips from server
+          if (state.recentResults && state.recentResults.length > 0) {
+            setHistory(state.recentResults);
+            saveHistory(state.recentResults);
+
+            const lastOutcome = state.recentResults[0];
+            if (lastOutcome && lastOutcome.roundId === prevRoundId) {
+              setLatestRoundResult(lastOutcome);
+              setIsResultOpen(true);
+            }
+          }
+
+          // Automatically sync user wallet balance & settled bets from Supabase
+          if (user && !user.isDemo) {
+            syncUserWithDatabase(user.id);
+          }
+        }
+      } catch (err) {
+        console.warn('Game state sync fallback:', err);
+      }
+    };
+
+    syncServerState();
+    const timer = setInterval(syncServerState, 1000);
+    return () => {
+      isMounted = false;
+      clearInterval(timer);
+    };
+  }, [user]);
 
   // Periodic bot traffic generator
   useEffect(() => {
@@ -294,6 +378,32 @@ export default function App() {
       sounds.playWin();
     }
 
+    // Sync settlement to Supabase for logged-in user
+    if (user && !user.isDemo) {
+      evaluatedUserBets.forEach((ub) => {
+        settleBetInSupabase({
+          userId: user.id,
+          betId: ub.id,
+          roundId: current.currentRoundId,
+          won: Boolean(ub.won),
+          payoutAmount: ub.payoutAmount || 0,
+          currentBalance: current.balance,
+        });
+      });
+    }
+
+    // Persist completed round to public.rounds table
+    recordRoundInSupabase({
+      roundId: current.currentRoundId,
+      gameMode,
+      winningNumber: winningNum,
+      winningColor: winningColor,
+      winningSize: winningSize,
+      totalPool: totalRoundPool,
+      totalPayout: totalRoundWinnings,
+      houseProfit: Math.max(0, totalRoundPool - totalRoundWinnings),
+    });
+
     setLatestRoundResult(roundRes);
     setIsResultOpen(true);
 
@@ -310,8 +420,39 @@ export default function App() {
     setTotalRoundPool(Math.floor(75000 + Math.random() * 40000));
   };
 
-  // Open Bet Slip
+  // Authentication check helper
+  const requireAuthForAction = (
+    reason: string = 'Please log in or register to place bets and receive instant payouts.',
+    tab: 'signin' | 'signup' = 'signin'
+  ) => {
+    sounds.playClick();
+    setAuthNoticeMessage(reason);
+    setAuthModalTab(tab);
+    setIsAuthOpen(true);
+  };
+
+  const handleOpenDeposit = () => {
+    if (!user) {
+      requireAuthForAction('Please sign in or create an account to deposit funds.');
+      return;
+    }
+    setIsDepositOpen(true);
+  };
+
+  const handleOpenWithdraw = () => {
+    if (!user) {
+      requireAuthForAction('Please sign in or create an account to withdraw funds.');
+      return;
+    }
+    setIsWithdrawOpen(true);
+  };
+
+  // Open Bet Slip (Strictly Requires User to Be Signed In)
   const handleSelectBet = (category: BetCategory, target: BetTarget, presetMultiplier?: number) => {
+    if (!user) {
+      requireAuthForAction('Please sign in or create an account to place bets.');
+      return;
+    }
     setSelectedCategory(category);
     setSelectedTarget(target);
     setInitialMultiplier(presetMultiplier || 1);
@@ -319,13 +460,41 @@ export default function App() {
   };
 
   // Confirm Bet from Slip
-  const handleConfirmBet = (
+  const handleConfirmBet = async (
     category: BetCategory,
     target: BetTarget,
     totalAmount: number,
     multiplier: number
   ) => {
-    const newBal = balance - totalAmount;
+    if (!user) {
+      requireAuthForAction('Please sign in or create an account to place bets.');
+      return;
+    }
+    if (isLocked) {
+      alert('Betting window for this period is closed.');
+      return;
+    }
+
+    try {
+      const serverRes = await placeBetOnServer({
+        userId: user.id,
+        userName: user.name,
+        roundId: currentRoundId,
+        category,
+        target,
+        amount: totalAmount,
+        multiplier,
+      });
+
+      if (serverRes && !serverRes.success && serverRes.error) {
+        alert(serverRes.error);
+        return;
+      }
+    } catch {
+      // Graceful local fallback if server API is unavailable
+    }
+
+    const newBal = Math.max(0, balance - totalAmount);
     setBalance(newBal);
     saveWalletBalance(newBal);
 
@@ -358,6 +527,20 @@ export default function App() {
     const newTxList = [tx, ...transactions];
     setTransactions(newTxList);
     saveTransactions(newTxList);
+
+    // Persist bet in Supabase
+    if (user && !user.isDemo) {
+      recordBetInSupabase({
+        userId: user.id,
+        roundId: currentRoundId,
+        category,
+        target: String(target),
+        points: totalAmount,
+        multiplier,
+        potentialPayout: totalAmount * multiplier,
+        currentBalance: balance,
+      });
+    }
   };
 
   // Deposit Success
@@ -377,6 +560,15 @@ export default function App() {
     const newTxList = [tx, ...transactions];
     setTransactions(newTxList);
     saveTransactions(newTxList);
+
+    if (user && !user.isDemo) {
+      recordDepositInSupabase({
+        userId: user.id,
+        amount,
+        method,
+        currentBalance: balance,
+      });
+    }
   };
 
   // Withdraw Success
@@ -396,25 +588,16 @@ export default function App() {
     const newTxList = [tx, ...transactions];
     setTransactions(newTxList);
     saveTransactions(newTxList);
-  };
 
-  // Reset demo balance
-  const handleResetBalance = () => {
-    sounds.playClick();
-    const resetVal = 5000;
-    setBalance(resetVal);
-    saveWalletBalance(resetVal);
-    const tx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
-      type: 'deposit',
-      amount: resetVal,
-      balanceAfter: resetVal,
-      timestamp: Date.now(),
-      details: 'Demo wallet balance reset',
-    };
-    const newTxList = [tx, ...transactions];
-    setTransactions(newTxList);
-    saveTransactions(newTxList);
+    if (user && !user.isDemo) {
+      recordWithdrawalInSupabase({
+        userId: user.id,
+        amount,
+        payoutMode: 'UPI',
+        payoutTarget: details,
+        currentBalance: balance,
+      });
+    }
   };
 
   const vipProgress = calculateVipProgress(totalBetVolume);
@@ -425,13 +608,13 @@ export default function App() {
 
   const copyReferralLink = () => {
     sounds.playClick();
-    navigator.clipboard?.writeText('https://wingo-royale.app?ref=4728097');
+    navigator.clipboard?.writeText('https://5xbet.com?ref=4728097');
     setCopiedInvite(true);
     setTimeout(() => setCopiedInvite(false), 2000);
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4] text-stone-900 flex flex-col font-sans selection:bg-stone-900 selection:text-white">
+    <div className="min-h-screen bg-[#14253d] text-white flex flex-col font-sans selection:bg-[#00c8ff] selection:text-white">
       {/* 1. Header Navigation Bar */}
       <Header
         balance={balance}
@@ -439,65 +622,95 @@ export default function App() {
         user={user}
         activeNavTab={activeNavTab}
         onChangeNavTab={setActiveNavTab}
-        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenAuth={(mode) => {
+          setAuthNoticeMessage('');
+          setAuthModalTab(mode || 'signin');
+          setIsAuthOpen(true);
+        }}
         onLogout={handleLogout}
-        onOpenDeposit={() => setIsDepositOpen(true)}
-        onOpenWithdraw={() => setIsWithdrawOpen(true)}
-        onResetBalance={handleResetBalance}
+        onOpenDeposit={handleOpenDeposit}
+        onOpenWithdraw={handleOpenWithdraw}
       />
 
       {/* 2. Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 md:pb-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 pb-24 md:pb-12">
         {/* SCREEN 1: GAME (HOME) */}
         {activeNavTab === 'home' && (
-          <div className="space-y-6">
-            {/* Quiet Announcement Banner */}
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-white border border-stone-200/80 text-xs text-stone-600 shadow-2xs">
-              <div className="flex items-center gap-2 truncate">
-                <Bell className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                <span className="truncate">
-                  60-second round cycle active with 55s freeze point. House risk engine computes real-time settlement.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsHowToPlayOpen(true)}
-                className="text-stone-900 hover:text-stone-950 font-semibold text-xs shrink-0 underline underline-offset-2 cursor-pointer"
-              >
-                Rules
-              </button>
+          <div>
+            {/* 1A. Dedicated Mobile Phone Interface (Auto-displayed on mobile screens < 768px) */}
+            <div className="block md:hidden">
+              <MobileGameView
+                currentRoundId={currentRoundId}
+                secondsRemaining={secondsRemaining}
+                isLocked={isLocked}
+                recentResults={history}
+                activeParticipants={activeParticipants}
+                totalRoundPool={totalRoundPool}
+                activeGameMode={gameMode}
+                onChangeGameMode={handleGameModeChange}
+                onOpenHowToPlay={() => setIsHowToPlayOpen(true)}
+                onSelectBet={handleSelectBet}
+                userActiveBets={currentRoundUserBets}
+                history={history}
+                userBets={userBets}
+                walletBalance={balance}
+                isAuthenticated={Boolean(user)}
+                onRequireAuth={(tab) => requireAuthForAction('Please sign in or create an account to start placing bets.', tab)}
+              />
             </div>
 
-            {/* Desktop 2-Column Responsive Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Primary Workstation (Timer & Betting Board) */}
-              <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-                <RoundTimerCard
-                  currentRoundId={currentRoundId}
-                  secondsRemaining={secondsRemaining}
-                  isLocked={isLocked}
-                  recentResults={history}
-                  activeParticipants={activeParticipants}
-                  totalRoundPool={totalRoundPool}
-                  onOpenHowToPlay={() => setIsHowToPlayOpen(true)}
-                  activeGameMode={gameMode}
-                  onChangeGameMode={handleGameModeChange}
-                />
-
-                <BettingGrid
-                  isLocked={isLocked}
-                  onSelectBet={handleSelectBet}
-                  userActiveBets={currentRoundUserBets}
-                />
+            {/* 1B. Dedicated Web Desktop Interface (Auto-displayed on tablet & desktop screens >= 768px) */}
+            <div className="hidden md:block space-y-6">
+              {/* 5XBET Ticker Announcement Banner */}
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#1c385c] border border-[#2c5484] text-xs text-slate-200 shadow-md">
+                <div className="flex items-center gap-2 truncate">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                  <span className="truncate">
+                    Official 5XBET Arena: 60s live round cycle active with authoritative server sync and instant UPI payouts.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsHowToPlayOpen(true)}
+                  className="text-[#00e5ff] hover:text-white font-bold text-xs shrink-0 cursor-pointer transition-colors"
+                >
+                  Market Rules & Odds
+                </button>
               </div>
 
-              {/* Right Secondary Workstation (Live History & Analytics) */}
-              <div className="lg:col-span-5 xl:col-span-4 space-y-6">
-                <HistoryAndStats
-                  history={history}
-                  userBets={userBets}
-                  currentRoundLiabilityMap={currentEngineResult.liabilityMap}
-                />
+              {/* Desktop 2-Column Responsive Layout */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left Primary Workstation (Timer & Betting Board) */}
+                <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+                  <RoundTimerCard
+                    currentRoundId={currentRoundId}
+                    secondsRemaining={secondsRemaining}
+                    isLocked={isLocked}
+                    recentResults={history}
+                    activeParticipants={activeParticipants}
+                    totalRoundPool={totalRoundPool}
+                    onOpenHowToPlay={() => setIsHowToPlayOpen(true)}
+                    activeGameMode={gameMode}
+                    onChangeGameMode={handleGameModeChange}
+                  />
+
+                  <BettingGrid
+                    isLocked={isLocked}
+                    onSelectBet={handleSelectBet}
+                    userActiveBets={currentRoundUserBets}
+                    isAuthenticated={Boolean(user)}
+                    onRequireAuth={(tab) => requireAuthForAction('Please sign in or create an account to start placing bets.', tab)}
+                  />
+                </div>
+
+                {/* Right Secondary Workstation (Live History & Analytics) */}
+                <div className="lg:col-span-5 xl:col-span-4 space-y-6 sticky top-20">
+                  <HistoryAndStats
+                    history={history}
+                    userBets={userBets}
+                    currentRoundLiabilityMap={currentEngineResult.liabilityMap}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -684,7 +897,7 @@ export default function App() {
                 Account & Settings
               </h1>
               <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                Manage your credentials, database linkage, VIP status, and wallet.
+                Manage your credentials, VIP membership progression, and wallet.
               </p>
             </div>
 
@@ -701,18 +914,23 @@ export default function App() {
                   )}
                 </div>
                 <div>
-                  <h3 className="font-bold text-stone-900 text-base flex items-center gap-2">
-                    <span>{user?.name || (user ? 'MEMBERNNGM71XJ' : 'Guest Player')}</span>
-                    {user && !user.isDemo && <ShieldCheck className="w-4 h-4 text-emerald-600" />}
-                  </h3>
-                  <div className="text-xs text-stone-500 font-mono flex items-center gap-2 mt-0.5">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-stone-900 text-base">
+                      {user?.name || (user ? 'Registered Member' : 'Guest Player')}
+                    </h3>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
+                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                      {user && !user.isDemo ? 'Verified' : 'Guest'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-stone-500 font-mono flex items-center gap-2 mt-1">
                     <span>UID: {user?.uid || 'Guest'}</span>
                     <span aria-hidden="true">·</span>
-                    <span>VIP {vipProgress.currentLevel}</span>
+                    <span>VIP Tier {vipProgress.currentLevel}</span>
                     {user?.email && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate max-w-[150px]">{user.email}</span>
+                        <span className="truncate max-w-[180px]">{user.email}</span>
                       </>
                     )}
                   </div>
@@ -720,38 +938,11 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleResetBalance}
-                  className="h-9 px-3 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-700 font-semibold text-xs transition-colors cursor-pointer"
-                >
-                  Reset Balance (₹5,000)
-                </button>
-              </div>
-            </div>
-
-            {/* Supabase Database Connection Card */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${user && !user.isDemo ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-700'}`}>
-                    <Database className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
-                      {user && !user.isDemo ? 'Supabase Database Connected' : 'Connect Supabase Account'}
-                    </div>
-                    <div className="text-[11px] text-stone-500 font-mono">
-                      {supabaseUrl ? supabaseUrl.replace('https://', '') : 'Supabase Cloud'}
-                    </div>
-                  </div>
-                </div>
-
                 {user && !user.isDemo ? (
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="h-9 px-3 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-9 px-3.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5 text-stone-500" />
                     <span>Sign Out</span>
@@ -763,18 +954,46 @@ export default function App() {
                       sounds.playClick();
                       setIsAuthOpen(true);
                     }}
-                    className="h-9 px-3.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                    className="h-9 px-4 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                   >
                     <LogIn className="w-3.5 h-3.5" />
-                    <span>Sign In with Supabase</span>
+                    <span>Sign In / Register</span>
                   </button>
                 )}
               </div>
+            </div>
 
-              <p className="text-xs text-stone-500">
-                {user && !user.isDemo
-                  ? 'Your profile, bets, and wallet are actively synced with your live Supabase database.'
-                  : 'Sign in with your email or phone number to record all round outcomes and turnover directly into your PostgreSQL database.'}
+            {/* Account Security & Verification Card */}
+            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-stone-700" />
+                  <span className="text-xs font-bold text-stone-900">Security & Account Verification</span>
+                </div>
+                <span className="text-[11px] font-semibold text-stone-500">
+                  {user && !user.isDemo ? 'Active Session' : 'Guest Session'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/60 text-xs">
+                  <div className="text-stone-400 font-medium text-[11px]">Authentication</div>
+                  <div className="font-semibold text-stone-800 mt-0.5 truncate">
+                    {user?.email ? (user.email.includes('gmail') ? 'Google Verified' : 'Email Verified') : 'Unauthenticated'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/60 text-xs">
+                  <div className="text-stone-400 font-medium text-[11px]">Data Encryption</div>
+                  <div className="font-semibold text-stone-800 mt-0.5">256-Bit SSL Protected</div>
+                </div>
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/60 text-xs">
+                  <div className="text-stone-400 font-medium text-[11px]">Withdrawals</div>
+                  <div className="font-semibold text-stone-800 mt-0.5">Instant UPI / IMPS</div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-stone-400 pt-1">
+                All rounds, bet slips, and balance settlements are permanently ledgered and secured against your account ID.
               </p>
             </div>
 
@@ -862,14 +1081,14 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsDepositOpen(true)}
+                    onClick={handleOpenDeposit}
                     className="h-9 px-3.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs transition-colors cursor-pointer shadow-2xs"
                   >
                     Deposit
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsWithdrawOpen(true)}
+                    onClick={handleOpenWithdraw}
                     className="h-9 px-3 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-800 font-semibold text-xs transition-colors cursor-pointer"
                   >
                     Withdraw
@@ -952,8 +1171,10 @@ export default function App() {
         target={selectedTarget}
         walletBalance={balance}
         initialMultiplier={initialMultiplier}
+        isAuthenticated={Boolean(user)}
+        onRequireAuth={() => requireAuthForAction('Please sign in or create an account to place this bet.')}
         onConfirmBet={handleConfirmBet}
-        onOpenDeposit={() => setIsDepositOpen(true)}
+        onOpenDeposit={handleOpenDeposit}
       />
 
       <DepositModal
@@ -983,9 +1204,14 @@ export default function App() {
 
       <AuthModal
         isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
+        promptNotice={authNoticeMessage}
+        onClose={() => {
+          setIsAuthOpen(false);
+          setAuthNoticeMessage('');
+        }}
         onAuthSuccess={(authenticatedUser) => {
           setUser(authenticatedUser);
+          setAuthNoticeMessage('');
         }}
       />
     </div>

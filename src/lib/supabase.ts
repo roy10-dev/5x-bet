@@ -34,10 +34,9 @@ export interface AppUserProfile {
 }
 
 export const DEMO_USER: AppUserProfile = {
-  id: 'usr_demo_71xj',
-  phone: '+91 98765 43210',
-  email: 'player@wingo-royale.com',
-  name: 'MEMBER71XJ',
+  id: 'usr_guest_demo',
+  email: 'player@5xbet.com',
+  name: 'Guest Player',
   uid: '4728097',
   vipLevel: 1,
   isDemo: true,
@@ -47,17 +46,16 @@ function formatSupabaseUser(user: SupabaseUser): AppUserProfile {
   return {
     id: user.id,
     email: user.email,
-    phone: user.phone,
-    name: user.user_metadata?.full_name || (user.email ? user.email.split('@')[0] : `PLAYER_${user.id.slice(0, 6)}`),
+    name: user.user_metadata?.full_name || (user.email ? user.email.split('@')[0] : `MEMBER_${user.id.slice(0, 6)}`),
     avatar: user.user_metadata?.avatar_url,
-    uid: (user.user_metadata?.custom_uid || user.id.replace(/\D/g, '').slice(0, 7) || '4728097'),
+    uid: user.user_metadata?.custom_uid || user.id.replace(/\D/g, '').slice(0, 7) || '4728097',
     vipLevel: user.user_metadata?.vip_level || 1,
     isDemo: false,
   };
 }
 
 /**
- * Authentication Helpers
+ * Authentication Helpers (Google OAuth & Email / Password only)
  */
 export async function getActiveUser(): Promise<AppUserProfile | null> {
   if (isSupabaseConfigured && supabase) {
@@ -109,7 +107,7 @@ export async function loginWithGoogle(): Promise<{ success: boolean; url?: strin
       provider: 'google',
       options: {
         redirectTo,
-        skipBrowserRedirect: isIframe, // In iframe, prevent browser blocking by handling navigation
+        skipBrowserRedirect: isIframe,
       },
     });
 
@@ -133,8 +131,8 @@ export async function loginWithGoogle(): Promise<{ success: boolean; url?: strin
   // Demo fallback
   const mockUser: AppUserProfile = {
     id: `usr_google_${Date.now()}`,
-    email: 'google.player@gmail.com',
-    name: 'Google VIP Player',
+    email: 'player.google@gmail.com',
+    name: 'Google Member',
     uid: String(Math.floor(1000000 + Math.random() * 9000000)),
     vipLevel: 1,
     isDemo: true,
@@ -143,89 +141,17 @@ export async function loginWithGoogle(): Promise<{ success: boolean; url?: strin
   return { success: true };
 }
 
-export async function sendPhoneOtp(phone: string): Promise<{ success: boolean; error?: string }> {
-  let cleanPhone = phone.trim().replace(/\s+/g, '');
-  if (!cleanPhone.startsWith('+')) {
-    cleanPhone = `+91${cleanPhone}`;
-  }
-
-  if (isSupabaseConfigured && supabase) {
-    const { error } = await supabase.auth.signInWithOtp({
-      phone: cleanPhone,
-    });
-    if (error) {
-      // If SMS provider not yet enabled in Supabase, return informative message
-      return { 
-        success: false, 
-        error: error.message.includes('SMS provider') 
-          ? 'Supabase SMS provider not yet configured in project. Use Email login or Google Sign-In!' 
-          : error.message 
-      };
-    }
-    return { success: true };
-  }
-
-  // Demo simulation mode
-  localStorage.setItem('wingo_pending_otp_phone', cleanPhone);
-  return { success: true };
-}
-
-export async function verifyPhoneOtp(
-  phone: string,
-  token: string
+export async function signInWithEmailPassword(
+  email: string,
+  password: string
 ): Promise<{ success: boolean; user?: AppUserProfile; error?: string }> {
-  let cleanPhone = phone.trim().replace(/\s+/g, '');
-  if (!cleanPhone.startsWith('+')) {
-    cleanPhone = `+91${cleanPhone}`;
-  }
-
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.verifyOtp({
-      phone: cleanPhone,
-      token,
-      type: 'sms',
-    });
-    if (error) return { success: false, error: error.message };
-    const user: AppUserProfile = {
-      id: data.user?.id || `usr_${Date.now()}`,
-      phone: cleanPhone,
-      name: `MEMBER_${cleanPhone.slice(-4)}`,
-      uid: String(Math.floor(1000000 + Math.random() * 9000000)),
-      vipLevel: 1,
-      isDemo: false,
-    };
-    localStorage.setItem('wingo_active_user', JSON.stringify(user));
-    return { success: true, user };
-  }
-
-  // Demo simulation: accept '123456' or any 6 digits
-  if (token.length === 6) {
-    const user: AppUserProfile = {
-      id: `usr_phone_${Date.now()}`,
-      phone: cleanPhone,
-      name: `MEMBER${cleanPhone.slice(-4)}`,
-      uid: cleanPhone.slice(-7) || '4728097',
-      vipLevel: 1,
-      isDemo: true,
-    };
-    localStorage.setItem('wingo_active_user', JSON.stringify(user));
-    return { success: true, user };
-  }
-
-  return { success: false, error: 'Invalid OTP code. For demo mode, enter any 6 digits (e.g. 123456).' };
-}
-
-/**
- * Email & Password / OTP Authentication (Native Supabase support without SMS gateway)
- */
-export async function signInWithEmailPassword(email: string, password: string): Promise<{ success: boolean; user?: AppUserProfile; error?: string }> {
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
       if (error.message.toLowerCase().includes('email not confirmed')) {
         return {
           success: false,
-          error: 'Email not confirmed. Check your email inbox for the confirmation link, or in Supabase -> Authentication -> Providers -> Email, turn off "Confirm email".',
+          error: 'Email address not yet confirmed. Please verify your email inbox.',
         };
       }
       return { success: false, error: error.message };
@@ -237,10 +163,10 @@ export async function signInWithEmailPassword(email: string, password: string): 
     }
   }
 
-  // Demo fallback
+  // Offline / Guest fallback
   const mockUser: AppUserProfile = {
     id: `usr_email_${Date.now()}`,
-    email,
+    email: email.trim(),
     name: email.split('@')[0],
     uid: String(Math.floor(1000000 + Math.random() * 9000000)),
     vipLevel: 1,
@@ -250,14 +176,18 @@ export async function signInWithEmailPassword(email: string, password: string): 
   return { success: true, user: mockUser };
 }
 
-export async function signUpWithEmailPassword(email: string, password: string): Promise<{ success: boolean; user?: AppUserProfile; message?: string; error?: string }> {
+export async function signUpWithEmailPassword(
+  email: string,
+  password: string
+): Promise<{ success: boolean; user?: AppUserProfile; message?: string; error?: string }> {
   if (isSupabaseConfigured && supabase) {
+    const cleanUid = String(Math.floor(1000000 + Math.random() * 9000000));
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
         data: {
-          custom_uid: String(Math.floor(1000000 + Math.random() * 9000000)),
+          custom_uid: cleanUid,
           vip_level: 1,
         },
       },
@@ -267,25 +197,38 @@ export async function signUpWithEmailPassword(email: string, password: string): 
       if (!data.session) {
         return {
           success: true,
-          message: 'Account created! Please check your email to confirm, or in Supabase -> Authentication -> Providers -> Email, turn OFF "Confirm email" to login instantly.',
+          message: 'Account created! Please check your email to confirm registration, or sign in.',
         };
       }
       const user = formatSupabaseUser(data.user);
       localStorage.setItem('wingo_active_user', JSON.stringify(user));
-      return { success: true, user, message: 'Account created in Supabase!' };
+
+      // Provision wallet row with 100 INR if trigger did not already do it
+      try {
+        await supabase.from('wallets').upsert({
+          user_id: data.user.id,
+          balance_inr: 100.00,
+          locked_inr: 0.00,
+          currency: 'INR',
+        }, { onConflict: 'user_id' });
+      } catch {
+        // trigger may have handled it
+      }
+
+      return { success: true, user, message: 'Welcome to 5XBET!' };
     }
   }
 
   const mockUser: AppUserProfile = {
     id: `usr_email_${Date.now()}`,
-    email,
+    email: email.trim(),
     name: email.split('@')[0],
     uid: String(Math.floor(1000000 + Math.random() * 9000000)),
     vipLevel: 1,
     isDemo: true,
   };
   localStorage.setItem('wingo_active_user', JSON.stringify(mockUser));
-  return { success: true, user: mockUser, message: 'Signed up in Demo mode.' };
+  return { success: true, user: mockUser, message: 'Account created successfully!' };
 }
 
 export async function logoutUser(): Promise<void> {
@@ -298,3 +241,469 @@ export async function logoutUser(): Promise<void> {
   }
   localStorage.removeItem('wingo_active_user');
 }
+
+/**
+ * ============================================================================
+ * SUPABASE DATABASE PERSISTENCE HELPERS
+ * Links app directly to public.wallets, public.profiles, public.bets, public.wallet_transactions
+ * ============================================================================
+ */
+
+export interface UserWalletData {
+  balance: number;
+  locked: number;
+  totalVolume: number;
+  vipLevel: number;
+}
+
+export async function fetchUserWalletAndProfile(userId: string): Promise<UserWalletData | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+
+  try {
+    // 1. Fetch or initialize wallet
+    let { data: wallet, error: walletError } = await supabase
+      .from('wallets')
+      .select('balance_inr, locked_inr')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (walletError || !wallet) {
+      // Initialize fresh wallet with 100 INR starting credit
+      const { data: newWallet } = await supabase
+        .from('wallets')
+        .insert({
+          user_id: userId,
+          balance_inr: 100.00,
+          locked_inr: 0.00,
+          currency: 'INR',
+        })
+        .select()
+        .single();
+
+      if (newWallet) {
+        wallet = newWallet;
+        // Seed welcome bonus transaction
+        await supabase.from('wallet_transactions').insert({
+          user_id: userId,
+          type: 'bonus',
+          amount: 100.00,
+          balance_before: 0.00,
+          balance_after: 100.00,
+          reference_id: `WELCOME_${userId.slice(0, 8)}`,
+          details: 'Welcome Signup Credit (₹100)',
+        });
+      }
+    }
+
+    // 2. Fetch profile turnover & VIP tier
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('total_bet_volume, vip_level')
+      .eq('id', userId)
+      .maybeSingle();
+
+    const balance = wallet ? Number(wallet.balance_inr) : 100.00;
+    const locked = wallet ? Number(wallet.locked_inr) : 0.00;
+    const totalVolume = profile ? Number(profile.total_bet_volume) : 0.00;
+    const vipLevel = profile ? Number(profile.vip_level) : 1;
+
+    return { balance, locked, totalVolume, vipLevel };
+  } catch (err) {
+    console.warn('Failed to fetch user wallet from Supabase:', err);
+    return null;
+  }
+}
+
+export async function recordBetInSupabase(params: {
+  userId: string;
+  roundId: string;
+  category: string;
+  target: string;
+  points: number;
+  multiplier: number;
+  potentialPayout: number;
+  currentBalance: number;
+}): Promise<{ success: boolean; newBalance?: number; betId?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { success: false };
+
+  try {
+    // Attempt stored procedure first
+    const { data: rpcData, error: rpcError } = await supabase.rpc('place_user_bet', {
+      p_user_id: params.userId,
+      p_round_id: params.roundId,
+      p_category: params.category,
+      p_target: params.target,
+      p_points: params.points,
+      p_multiplier: params.multiplier,
+    });
+
+    if (!rpcError && rpcData?.success) {
+      return {
+        success: true,
+        newBalance: Number(rpcData.new_balance),
+        betId: rpcData.bet_id,
+      };
+    }
+
+    // Fallback direct SQL row mutations
+    const newBalance = Math.max(0, params.currentBalance - params.points);
+
+    // 1. Insert into public.bets
+    const { data: betData } = await supabase
+      .from('bets')
+      .insert({
+        user_id: params.userId,
+        round_id: params.roundId,
+        category: params.category,
+        target: params.target,
+        points: params.points,
+        multiplier: params.multiplier,
+        potential_payout: params.potentialPayout,
+        status: 'pending',
+      })
+      .select('id')
+      .single();
+
+    const betId = betData?.id || `bet_${Date.now()}`;
+
+    // 2. Deduct from public.wallets
+    await supabase
+      .from('wallets')
+      .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
+      .eq('user_id', params.userId);
+
+    // 3. Insert audit ledger row in public.wallet_transactions
+    await supabase.from('wallet_transactions').insert({
+      user_id: params.userId,
+      type: 'bet_debit',
+      amount: params.points,
+      balance_before: params.currentBalance,
+      balance_after: newBalance,
+      reference_id: betId,
+      details: `Placed Bet on ${params.category.toUpperCase()} (${params.target.toUpperCase()})`,
+    });
+
+    // 4. Update turnover in profiles
+    try {
+      const { data: p } = await supabase.from('profiles').select('total_bet_volume').eq('id', params.userId).single();
+      const currentVol = p ? Number(p.total_bet_volume) : 0;
+      await supabase.from('profiles').update({
+        total_bet_volume: currentVol + params.points,
+        updated_at: new Date().toISOString(),
+      }).eq('id', params.userId);
+    } catch {
+      // ignore
+    }
+
+    return { success: true, newBalance, betId };
+  } catch (err) {
+    console.warn('Error recording bet to Supabase:', err);
+    return { success: false };
+  }
+}
+
+export async function settleBetInSupabase(params: {
+  userId: string;
+  betId?: string;
+  roundId: string;
+  won: boolean;
+  payoutAmount: number;
+  currentBalance: number;
+}): Promise<number> {
+  if (!isSupabaseConfigured || !supabase) return params.currentBalance;
+
+  try {
+    const status = params.won ? 'won' : 'lost';
+
+    // Update bet status
+    if (params.betId) {
+      await supabase
+        .from('bets')
+        .update({
+          status,
+          payout_amount: params.payoutAmount,
+        })
+        .eq('id', params.betId);
+    }
+
+    if (params.won && params.payoutAmount > 0) {
+      const newBalance = params.currentBalance + params.payoutAmount;
+
+      await supabase
+        .from('wallets')
+        .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
+        .eq('user_id', params.userId);
+
+      await supabase.from('wallet_transactions').insert({
+        user_id: params.userId,
+        type: 'bet_payout',
+        amount: params.payoutAmount,
+        balance_before: params.currentBalance,
+        balance_after: newBalance,
+        reference_id: params.betId || `round_${params.roundId}`,
+        details: `Round ${params.roundId.slice(-4)} Win Payout`,
+      });
+
+      return newBalance;
+    }
+  } catch (err) {
+    console.warn('Error settling bet in Supabase:', err);
+  }
+
+  return params.currentBalance;
+}
+
+export async function recordDepositInSupabase(params: {
+  userId: string;
+  amount: number;
+  method: string;
+  currentBalance: number;
+}): Promise<number> {
+  const newBalance = params.currentBalance + params.amount;
+  if (!isSupabaseConfigured || !supabase) return newBalance;
+
+  try {
+    await supabase
+      .from('wallets')
+      .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
+      .eq('user_id', params.userId);
+
+    await supabase.from('wallet_transactions').insert({
+      user_id: params.userId,
+      type: 'deposit',
+      amount: params.amount,
+      balance_before: params.currentBalance,
+      balance_after: newBalance,
+      reference_id: `DEP_${Date.now()}`,
+      gateway: params.method.toLowerCase(),
+      details: `Deposit via ${params.method}`,
+    });
+  } catch (err) {
+    console.warn('Error recording deposit to Supabase:', err);
+  }
+
+  return newBalance;
+}
+
+export async function recordWithdrawalInSupabase(params: {
+  userId: string;
+  amount: number;
+  payoutMode: string;
+  payoutTarget: string;
+  currentBalance: number;
+}): Promise<number> {
+  const newBalance = Math.max(0, params.currentBalance - params.amount);
+  if (!isSupabaseConfigured || !supabase) return newBalance;
+
+  try {
+    // 1. Insert withdrawal record
+    const { data: wRow } = await supabase
+      .from('withdrawals')
+      .insert({
+        user_id: params.userId,
+        amount: params.amount,
+        payout_mode: params.payoutMode,
+        payout_target: params.payoutTarget,
+        status: 'pending',
+      })
+      .select('id')
+      .single();
+
+    // 2. Deduct from wallet
+    await supabase
+      .from('wallets')
+      .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
+      .eq('user_id', params.userId);
+
+    // 3. Ledger record
+    await supabase.from('wallet_transactions').insert({
+      user_id: params.userId,
+      type: 'withdrawal',
+      amount: params.amount,
+      balance_before: params.currentBalance,
+      balance_after: newBalance,
+      reference_id: wRow?.id || `WTH_${Date.now()}`,
+      details: `Withdrawal via ${params.payoutMode} to ${params.payoutTarget}`,
+    });
+  } catch (err) {
+    console.warn('Error recording withdrawal to Supabase:', err);
+  }
+
+  return newBalance;
+}
+
+export async function fetchUserTransactionsFromSupabase(userId: string): Promise<any[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('wallet_transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(30);
+
+    if (error || !data) return [];
+    return data.map((tx) => ({
+      id: tx.id,
+      type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
+      amount: Number(tx.amount),
+      balanceAfter: Number(tx.balance_after),
+      method: tx.gateway || 'UPI',
+      details: tx.details || 'Wallet activity',
+      timestamp: new Date(tx.created_at).getTime(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function recordRoundInSupabase(params: {
+  roundId: string;
+  gameMode: string;
+  winningNumber: number;
+  winningColor: string;
+  winningSize: string;
+  totalPool: number;
+  totalPayout: number;
+  houseProfit: number;
+}): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+
+  try {
+    const now = new Date();
+    const freezeTime = new Date(now.getTime() - 5000).toISOString();
+    const endTime = now.toISOString();
+
+    await supabase.from('rounds').upsert({
+      id: params.roundId,
+      game_mode: params.gameMode || '1m',
+      status: 'settled',
+      freeze_time: freezeTime,
+      end_time: endTime,
+      winning_number: params.winningNumber,
+      winning_color: params.winningColor,
+      winning_size: params.winningSize,
+      total_pool: params.totalPool,
+      total_payout: params.totalPayout,
+      house_profit: params.houseProfit,
+    }, { onConflict: 'id' });
+  } catch (err) {
+    console.warn('Error recording round in Supabase:', err);
+  }
+}
+
+export async function fetchRoundsFromSupabase(): Promise<any[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('rounds')
+      .select('*')
+      .eq('status', 'settled')
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error || !data || data.length === 0) return [];
+    return data.map((r) => ({
+      roundId: r.id,
+      winningNumber: r.winning_number,
+      color: r.winning_color,
+      size: r.winning_size,
+      totalPool: Number(r.total_pool),
+      totalParticipants: 750,
+      houseLiability: Number(r.total_payout),
+      timestamp: new Date(r.created_at).getTime(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchUserBetsFromSupabase(userId: string): Promise<any[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('bets')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error || !data || data.length === 0) return [];
+    return data.map((b) => ({
+      id: b.id,
+      roundId: b.round_id,
+      category: b.category,
+      target: b.category === 'number' ? Number(b.target) : b.target,
+      amount: Number(b.points),
+      multiplier: Number(b.multiplier),
+      potentialPayout: Number(b.potential_payout),
+      payoutAmount: Number(b.payout_amount || 0),
+      status: b.status,
+      won: b.status === 'won',
+      placedAt: new Date(b.created_at).getTime(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * ----------------------------------------------------------------------------
+ * Authoritative Server-Side Game Engine API Client
+ * ----------------------------------------------------------------------------
+ */
+export async function fetchAuthoritativeGameState() {
+  try {
+    const res = await fetch('/api/game/state');
+    if (!res.ok) throw new Error('Failed to fetch game state');
+    return await res.json();
+  } catch (err) {
+    console.warn('[Server State Fallback]', err);
+    return null;
+  }
+}
+
+export async function placeBetOnServer(params: {
+  userId: string;
+  userName?: string;
+  roundId: string;
+  category: string;
+  target: string | number;
+  amount: number;
+  multiplier: number;
+}) {
+  const res = await fetch('/api/game/bet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  return await res.json();
+}
+
+export async function createRazorpayOrder(amount: number, userId?: string) {
+  const res = await fetch('/api/payments/razorpay/create-order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount, userId }),
+  });
+  return await res.json();
+}
+
+export async function verifyRazorpayPayment(data: {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+  amount: number;
+  userId?: string;
+}) {
+  const res = await fetch('/api/payments/razorpay/verify-payment', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  return await res.json();
+}
+

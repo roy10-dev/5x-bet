@@ -23,20 +23,20 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   const colorType = getNumberColor(num);
 
   let colorBadge = 'Green';
-  let colorBadgeClass = 'text-emerald-700 bg-emerald-50 border-emerald-200';
+  let colorBadgeClass = 'text-emerald-300 bg-emerald-950/80 border-emerald-500/60 shadow-[0_0_10px_rgba(16,185,129,0.3)]';
 
   if (colorType === 'violet-red') {
     colorBadge = 'Violet & Red';
-    colorBadgeClass = 'text-purple-700 bg-purple-50 border-purple-200';
+    colorBadgeClass = 'text-purple-200 bg-purple-950/80 border-purple-500/60';
   } else if (colorType === 'violet-green') {
     colorBadge = 'Violet & Green';
-    colorBadgeClass = 'text-teal-700 bg-teal-50 border-teal-200';
+    colorBadgeClass = 'text-teal-200 bg-teal-950/80 border-teal-500/60';
   } else if (colorType === 'green') {
     colorBadge = 'Green';
-    colorBadgeClass = 'text-emerald-700 bg-emerald-50 border-emerald-200';
+    colorBadgeClass = 'text-emerald-300 bg-emerald-950/80 border-emerald-500/60 shadow-[0_0_10px_rgba(16,185,129,0.3)]';
   } else {
     colorBadge = 'Red';
-    colorBadgeClass = 'text-rose-700 bg-rose-50 border-rose-200';
+    colorBadgeClass = 'text-rose-300 bg-rose-950/80 border-rose-500/60 shadow-[0_0_10px_rgba(244,63,94,0.3)]';
   }
 
   const winningBets = userRoundBets.filter((b) => b.won);
@@ -45,94 +45,79 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   const userWonAny = totalUserWon > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-sm bg-white border border-stone-200 rounded-2xl p-6 shadow-xl space-y-4 text-center relative">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="w-full max-w-sm bg-[#10243e] border border-[#1c406d] rounded-2xl p-6 shadow-2xl space-y-4 text-center relative text-white">
         <button
           type="button"
           onClick={() => {
             sounds.playClick();
             onClose();
           }}
-          className="absolute top-4 right-4 w-8 h-8 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 flex items-center justify-center transition-colors cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-[#15325b] flex items-center justify-center transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div>
-          <div className="text-xs text-stone-400 font-medium uppercase tracking-wider">
-            Round Settled
+        {/* Header Badge */}
+        <div className="space-y-1 pt-1">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#15325b] text-[#23a8ff] text-[11px] font-bold border border-[#1c406d] tracking-wider uppercase">
+            <Trophy className="w-3.5 h-3.5" />
+            <span>Match Outcome Settled</span>
           </div>
-          <div className="text-sm font-mono font-bold text-stone-900 mt-0.5">
-            Period #{result.roundId}
-          </div>
+          <div className="text-xs font-mono text-slate-400">Period #{result.roundId}</div>
         </div>
 
-        {/* Winning Number Chip */}
+        {/* Large Result Digit Card */}
         <div className="py-2 flex flex-col items-center justify-center">
-          <div className="w-20 h-20 rounded-2xl bg-stone-900 text-white flex items-center justify-center shadow-md">
-            <span className="font-mono font-extrabold text-4xl">
-              {num}
-            </span>
+          <div className="w-20 h-20 rounded-2xl bg-[#0b192c] border-2 border-[#1c406d] flex items-center justify-center font-mono font-black text-5xl text-white shadow-lg mb-3">
+            {num}
           </div>
 
-          <div className="flex items-center justify-center gap-2 mt-3 text-xs font-semibold">
-            <span className={`px-2.5 py-1 rounded-md border ${colorBadgeClass}`}>
+          <div className="flex items-center gap-2">
+            <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${colorBadgeClass}`}>
               {colorBadge}
             </span>
-            <span className="px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 border border-stone-200 font-sans capitalize">
+            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#15325b] text-cyan-300 border border-[#1c406d] capitalize">
               {result.size}
             </span>
           </div>
         </div>
 
-        {/* User result section */}
-        {hasUserBets ? (
+        {/* User bet feedback */}
+        {hasUserBets && (
           <div
-            className={`p-3.5 rounded-xl border text-left ${
+            className={`p-3 rounded-xl border text-xs font-medium ${
               userWonAny
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                : 'bg-stone-50 border-stone-200 text-stone-700'
+                ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200'
+                : 'bg-rose-950/80 border-rose-500/50 text-rose-200'
             }`}
           >
             {userWonAny ? (
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                  <Trophy className="w-4 h-4 text-emerald-600" />
-                  <span>Winning Round</span>
-                </div>
-                <div className="text-xl font-bold font-mono text-emerald-700 tabular-nums">
-                  +₹{totalUserWon.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </div>
-                <p className="text-[11px] text-emerald-800">
-                  Credited directly to wallet balance.
-                </p>
+              <div>
+                <span className="font-extrabold text-sm block text-emerald-300">
+                  🎉 Congratulations! Won ₹{totalUserWon.toLocaleString()}
+                </span>
+                <span className="text-[11px] opacity-80">Payout credited to your wallet balance.</span>
               </div>
             ) : (
-              <div className="space-y-0.5 text-xs">
-                <div className="font-semibold text-stone-800">
-                  Round Settled
-                </div>
-                <p className="text-stone-500">
-                  No winning bets on this period.
-                </p>
+              <div>
+                <span className="font-bold block text-rose-300">Better Luck Next Period!</span>
+                <span className="text-[11px] opacity-80">Check the next period's live odds to place a bet.</span>
               </div>
             )}
           </div>
-        ) : (
-          <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 text-stone-500 text-xs">
-            Next round is currently live. Place your stake on colors, numbers, or sizes.
-          </div>
         )}
 
+        {/* Action Button */}
         <button
           type="button"
           onClick={() => {
             sounds.playClick();
             onClose();
           }}
-          className="w-full h-10 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+          className="w-full h-11 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] text-slate-950 font-black text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(139,197,63,0.4)]"
         >
-          <span>Continue</span>
+          <span>Continue Betting</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
