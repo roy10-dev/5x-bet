@@ -40,22 +40,22 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
     const num = item.winningNumber;
     const colorType = getNumberColor(num);
 
-    let badgeClass = 'bg-[#15325b] text-white border-[#27538d]';
+    let badgeClass = 'bg-slate-100 text-slate-800 border-slate-300 dark:bg-[#15325b] dark:text-white dark:border-[#27538d]';
     if (colorType === 'green') {
-      badgeClass = 'bg-emerald-950/80 text-emerald-300 border-emerald-500/60 shadow-[0_0_8px_rgba(16,185,129,0.25)]';
+      badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-400 shadow-xs dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-500/60';
     } else if (colorType === 'red') {
-      badgeClass = 'bg-rose-950/80 text-rose-300 border-rose-500/60 shadow-[0_0_8px_rgba(244,63,94,0.25)]';
+      badgeClass = 'bg-rose-100 text-rose-800 border-rose-400 shadow-xs dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-500/60';
     } else if (colorType === 'violet-red') {
-      badgeClass = 'bg-purple-950/80 text-purple-200 border-purple-500/60';
+      badgeClass = 'bg-purple-100 text-purple-800 border-purple-400 dark:bg-purple-950/80 dark:text-purple-200 dark:border-purple-500/60';
     } else if (colorType === 'violet-green') {
-      badgeClass = 'bg-teal-950/80 text-teal-200 border-teal-500/60';
+      badgeClass = 'bg-teal-100 text-teal-800 border-teal-400 dark:bg-teal-950/80 dark:text-teal-200 dark:border-teal-500/60';
     }
 
     return (
       <div
         key={item.roundId}
         title={`Round ${item.roundId}: ${num} (${item.size}, ${item.color})`}
-        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border ${badgeClass} flex items-center justify-center font-mono font-black text-xs sm:text-sm select-none transition-transform hover:scale-110`}
+        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg border ${badgeClass} flex items-center justify-center font-mono font-black text-xs sm:text-sm select-none transition-transform hover:scale-110 shadow-xs`}
       >
         {num}
       </div>
@@ -63,27 +63,24 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
   };
 
   return (
-    <div className="relative bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl p-4 sm:p-5 shadow-[0_10px_35px_rgba(0,0,0,0.5)] space-y-4 text-white overflow-hidden backdrop-blur-sm">
-      {/* Top ambient glow flare */}
-      <div className="absolute -top-16 left-1/2 -translate-x-1/2 w-96 h-28 bg-[#0099ff]/15 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="relative bg-white border-2 border-slate-200/90 shadow-[0_8px_30px_rgba(0,30,80,0.06)] rounded-2xl p-4 sm:p-5 space-y-4 text-slate-900 dark:bg-gradient-to-b dark:from-[#152e50] dark:via-[#10243e] dark:to-[#0a182c] dark:border-[#255085] dark:text-white overflow-hidden">
       {/* Top Header: 5XBET Match Arena Header + Mode Switcher */}
-      <div className="relative flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#214775]">
+      <div className="relative flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-[#214775]">
         <div className="flex items-center gap-2.5">
           <span className="relative flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-600 shadow-sm"></span>
           </span>
-          <span className="font-black text-sm sm:text-base tracking-wide uppercase text-white flex items-center gap-2">
-            <span className="tracking-tight text-white drop-shadow-sm">WinGo Live Match</span>
-            <span className="bg-gradient-to-r from-[#0099ff]/30 to-[#00e5ff]/20 text-[#00e5ff] text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-[#00c8ff]/40 shadow-[0_0_8px_rgba(0,200,255,0.25)]">
+          <span className="font-black text-sm sm:text-base tracking-wide uppercase flex items-center gap-2">
+            <span className="tracking-tight text-slate-900 dark:text-white">WinGo Live Match</span>
+            <span className="bg-blue-50 text-blue-600 border border-blue-200 dark:bg-gradient-to-r dark:from-[#0099ff]/30 dark:to-[#00e5ff]/20 dark:text-[#00e5ff] text-[10px] font-extrabold px-2 py-0.5 rounded-full dark:border-[#00c8ff]/40">
               OFFICIAL ARENA
             </span>
           </span>
         </div>
 
         {/* Game Mode Selector */}
-        <div className="flex items-center gap-1 bg-[#091526] p-1 rounded-xl border border-[#1b3d68] text-xs shadow-inner">
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#091526] p-1 rounded-xl border border-slate-200 dark:border-[#1b3d68] text-xs shadow-inner">
           {modes.map((mode) => {
             const isActive = activeGameMode === mode.id;
             return (
@@ -93,8 +90,8 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
                 onClick={() => onChangeGameMode(mode.id)}
                 className={`px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#0099ff] to-[#0077cc] text-white shadow-[0_0_14px_rgba(0,153,255,0.5)] border border-[#00c8ff]/50'
-                    : 'text-slate-300 hover:text-white hover:bg-[#152e50]'
+                    ? 'bg-gradient-to-r from-[#0099ff] to-[#0077cc] text-white shadow-md border border-[#00c8ff]/50'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-[#152e50]'
                 }`}
               >
                 {mode.label}
@@ -109,15 +106,15 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
         {/* Left Col (5 cols): Match Period & Outcomes */}
         <div className="sm:col-span-5 space-y-3">
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-300 font-bold uppercase tracking-wider text-[11px]">Period</span>
-            <span className="font-mono font-black text-white bg-[#091526] px-2.5 py-1 rounded-lg border border-[#214775] tracking-wider shadow-inner text-xs sm:text-sm text-cyan-300">
+            <span className="text-slate-500 dark:text-slate-300 font-bold uppercase tracking-wider text-[11px]">Period</span>
+            <span className="font-mono font-black text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg tracking-wider shadow-inner text-xs sm:text-sm dark:text-cyan-300 dark:bg-[#091526] dark:border-[#214775]">
               #{currentRoundId}
             </span>
           </div>
 
           <div>
-            <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]" />
+            <div className="text-[11px] font-black text-amber-600 dark:text-amber-300 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-amber-500 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]" />
               <span>Recent Winning Digits</span>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -126,8 +123,8 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
           </div>
         </div>
 
-        {/* Right Col (7 cols): Digital Countdown Clock */}
-        <div className="sm:col-span-7 bg-[#071324] rounded-xl p-3.5 sm:p-4 border border-[#1e4270] flex flex-col justify-between space-y-2.5 shadow-[inset_0_2px_12px_rgba(0,0,0,0.6)]">
+        {/* Right Col (7 cols): Digital Stadium Countdown Clock */}
+        <div className="sm:col-span-7 bg-[#0a192f] rounded-xl p-3.5 sm:p-4 border border-[#1b3b64] text-white flex flex-col justify-between space-y-2.5 shadow-[inset_0_2px_12px_rgba(0,0,0,0.6)]">
           <div className="flex items-center justify-between text-xs text-slate-300">
             <span className="flex items-center gap-1.5 font-bold text-slate-200">
               <Clock className="w-3.5 h-3.5 text-[#00e5ff] animate-pulse" />
@@ -194,23 +191,23 @@ export const RoundTimerCard: React.FC<RoundTimerCardProps> = ({
         </div>
       </div>
 
-      {/* Match Statistics Footer: High-Visibility Glowing Live Stats */}
-      <div className="relative pt-3 border-t border-[#1d406b] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300">
+      {/* Match Statistics Footer: High-Visibility Live Stats */}
+      <div className="relative pt-3 border-t border-slate-200 dark:border-[#1d406b] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
         <div className="flex items-center gap-2">
-          <span className="text-slate-400 font-semibold">Active Bettors:</span>
-          <span className="font-mono font-black text-white tabular-nums bg-[#0a182c] px-2 py-0.5 rounded border border-[#1d406b]">
+          <span className="text-slate-500 dark:text-slate-400 font-semibold">Active Bettors:</span>
+          <span className="font-mono font-black text-slate-900 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded dark:text-white dark:bg-[#0a182c] dark:border-[#1d406b] tabular-nums">
             {activeParticipants.toLocaleString()}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-slate-400 font-semibold">Live Round Pool:</span>
-          <span className="font-mono font-black text-[#8bc53f] tabular-nums bg-emerald-950/60 px-2.5 py-0.5 rounded border border-emerald-500/40 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
+          <span className="text-slate-500 dark:text-slate-400 font-semibold">Live Round Pool:</span>
+          <span className="font-mono font-black text-emerald-700 bg-emerald-50 border border-emerald-300 px-2.5 py-0.5 rounded dark:text-[#8bc53f] dark:bg-emerald-950/60 dark:border-emerald-500/40 tabular-nums">
             ₹{totalRoundPool.toLocaleString()}
           </span>
         </div>
-        <div className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-400">
+        <div className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
           <span>Engine:</span>
-          <span className="text-[#00e5ff] font-bold">Authoritative 60s Sync</span>
+          <span className="text-blue-600 dark:text-[#00e5ff] font-bold">Authoritative 60s Sync</span>
         </div>
       </div>
     </div>

@@ -114,22 +114,22 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="w-full max-w-lg bg-[#10243e] border border-[#1c406d] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between max-h-[92vh] overflow-hidden relative text-white">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="w-full max-w-lg bg-white border-2 border-slate-200/90 dark:bg-[#10243e] dark:border-[#1c406d] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between max-h-[92vh] overflow-hidden relative text-slate-900 dark:text-white">
         {/* Top Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[#1c406d] shrink-0">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-[#1c406d] shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#15325b] border border-[#1c406d] flex items-center justify-center">
-              <BookOpen className="w-5 h-5 text-[#23a8ff]" />
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-[#15325b] border border-blue-200 dark:border-[#1c406d] flex items-center justify-center">
+              <BookOpen className="w-5 h-5 text-[#0066cc] dark:text-[#23a8ff]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-stone-900 text-base">Interactive Game Guide</h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Interactive Game Guide</h3>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#0066cc] dark:text-cyan-300 border border-blue-200 dark:border-blue-800">
                   {slides[currentSlide].badge}
                 </span>
               </div>
-              <p className="text-[11px] text-stone-500 font-medium">Master the 5XBET 1-Minute Color Prediction</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Master the 5XBET 1-Minute Color Prediction</p>
             </div>
           </div>
           <button
@@ -138,7 +138,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
               sounds.playClick();
               onClose();
             }}
-            className="p-1.5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+            className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors cursor-pointer"
             aria-label="Close tutorial"
           >
             <X className="w-5 h-5" />
@@ -568,12 +568,12 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
         </div>
 
         {/* Carousel Bottom Controls & Pagination */}
-        <div className="pt-3 border-t border-[#1c406d] flex items-center justify-between gap-3 shrink-0">
+        <div className="pt-3 border-t border-slate-200 dark:border-[#1c406d] flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             disabled={currentSlide === 0}
             onClick={handlePrev}
-            className="px-3 py-2 rounded-xl bg-[#15325b] hover:bg-[#1c406d] text-slate-300 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed border border-[#1c406d]"
+            className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-[#15325b] dark:hover:bg-[#1c406d] dark:text-slate-300 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 dark:border-[#1c406d]"
           >
             <ChevronLeft className="w-4 h-4" />
             Previous
@@ -588,7 +588,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
                 onClick={() => handleJumpTo(idx)}
                 aria-label={`Jump to slide ${idx + 1}`}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
-                  currentSlide === idx ? 'w-6 bg-[#0099ff]' : 'w-2 bg-[#15325b] hover:bg-[#1c406d]'
+                  currentSlide === idx ? 'w-6 bg-[#0099ff]' : 'w-2 bg-slate-300 dark:bg-[#15325b] hover:bg-slate-400 dark:hover:bg-[#1c406d]'
                 }`}
               />
             ))}
@@ -597,7 +597,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ isOpen, onClose 
           <button
             type="button"
             onClick={handleNext}
-            className="px-4 py-2 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] text-slate-950 font-black text-xs shadow-md flex items-center gap-1 transition-all cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] text-slate-950 font-black text-xs shadow-md hover:shadow-lg flex items-center gap-1 transition-all cursor-pointer"
           >
             {currentSlide < slides.length - 1 ? (
               <>

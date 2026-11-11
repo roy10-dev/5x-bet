@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Volume2,
   VolumeX,
@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   Flame,
   Clock,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
 import { AppUserProfile } from '../lib/supabase';
@@ -41,6 +43,29 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('5xbet_theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+    }
+    return 'light'; // Default to light theme per request
+  });
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      localStorage.setItem('5xbet_theme', theme);
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    sounds.playClick();
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  };
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -199,12 +224,34 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={toggleSound}
             aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+            title={soundEnabled ? 'Mute sound' : 'Unmute sound'}
             className="w-8 h-8 sm:w-8.5 sm:h-8.5 rounded-lg bg-[#19365c] hover:bg-[#224879] text-[#8db6ec] border border-[#2b588e] flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             {soundEnabled ? (
               <Volume2 className="w-3.5 h-3.5 text-[#9dc4f7]" />
             ) : (
               <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+            )}
+          </button>
+
+          {/* Theme Toggle (Light ☀️ / Dark 🌙) */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            className="h-8 px-2 sm:px-2.5 rounded-lg bg-[#19365c] hover:bg-[#224879] text-[#8db6ec] hover:text-[#00c8ff] border border-[#2b588e] flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 text-xs font-bold"
+          >
+            {theme === 'light' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-300 animate-spin-slow" />
+                <span className="hidden xl:inline text-[11px] text-amber-200">Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-cyan-300" />
+                <span className="hidden xl:inline text-[11px] text-cyan-200">Dark</span>
+              </>
             )}
           </button>
 

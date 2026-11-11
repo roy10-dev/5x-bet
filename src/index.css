@@ -1,21 +1,33 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
+  color-scheme: light;
+}
+
+:root.dark {
   color-scheme: dark;
 }
 
 body {
   font-family: var(--font-sans);
+  background: radial-gradient(circle at 50% 0%, #e2ecf8 0%, #edf3fa 50%, #e5eef7 100%);
+  background-attachment: fixed;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.dark body {
   background: radial-gradient(circle at 50% 0%, #18355c 0%, #0d1e35 45%, #081324 100%);
   background-attachment: fixed;
   color: #f8fafc;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 /* 5xBet Sports Scrollbars & Utilities */
@@ -25,15 +37,27 @@ body {
 }
 
 ::-webkit-scrollbar-track {
+  background: #edf2f7;
+}
+
+html.dark ::-webkit-scrollbar-track {
   background: #081324;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #254a75;
+  background: #94a3b8;
   border-radius: 3px;
 }
 
+html.dark ::-webkit-scrollbar-thumb {
+  background: #254a75;
+}
+
 ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
   background: #3b74b8;
 }
 

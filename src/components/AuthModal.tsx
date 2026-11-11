@@ -150,24 +150,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-sm rounded-2xl bg-[#1c385c] border border-[#2c5484] shadow-2xl overflow-hidden text-white flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="relative w-full max-w-sm rounded-2xl bg-white border-2 border-slate-200/90 dark:bg-[#1c385c] dark:border-[#2c5484] shadow-2xl overflow-hidden text-slate-900 dark:text-white flex flex-col">
         {/* Top Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-[#2c5484] flex items-start justify-between">
+        <div className="px-6 pt-6 pb-4 border-b border-slate-200 dark:border-[#2c5484] flex items-start justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#0066cc] via-[#00a3ff] to-[#00e5ff] text-white font-black text-xs flex items-center justify-center tracking-tighter shadow-md">
                 <span className="italic text-sm">5X</span>
               </div>
-              <span className="font-black text-sm tracking-tight text-white uppercase flex items-center gap-1.5">
+              <span className="font-black text-sm tracking-tight text-slate-900 dark:text-white uppercase flex items-center gap-1.5">
                 <span>5XBET</span>
-                <span className="text-[10px] text-[#8bc53f] font-extrabold tracking-widest">ROYALE</span>
+                <span className="text-[10px] text-emerald-600 dark:text-[#8bc53f] font-extrabold tracking-widest">ROYALE</span>
               </span>
             </div>
-            <h2 className="text-lg font-extrabold text-white tracking-tight">
+            <h2 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
               {activeTab === 'signin' ? 'Member Login' : 'Player Registration'}
             </h2>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-500 dark:text-slate-300">
               {activeTab === 'signin'
                 ? 'Sign in to access your wallet & live bet slips.'
                 : 'Register now to claim ₹100 instant balance.'}
@@ -177,7 +177,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#254a75] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#254a75] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -185,10 +185,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Prompt Notice if action required login */}
         {promptNotice && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-[#142844] border border-[#00a3ff]/60 flex items-start gap-2.5 text-xs text-slate-200 shadow-md">
-            <ShieldCheck className="w-4 h-4 text-[#00e5ff] shrink-0 mt-0.5" />
+          <div className="mx-6 mt-4 p-3 rounded-xl bg-blue-50 dark:bg-[#142844] border border-blue-200 dark:border-[#00a3ff]/60 flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 shadow-xs">
+            <ShieldCheck className="w-4 h-4 text-[#0066cc] dark:text-[#00e5ff] shrink-0 mt-0.5" />
             <div className="leading-snug">
-              <span className="font-bold text-[#00e5ff]">Authentication Required: </span>
+              <span className="font-bold text-[#0066cc] dark:text-[#00e5ff]">Authentication Required: </span>
               <span>{promptNotice}</span>
             </div>
           </div>
@@ -196,14 +196,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Tab Switcher */}
         <div className="px-6 pt-4">
-          <div className="grid grid-cols-2 p-1 bg-[#142844] border border-[#254a75] rounded-xl text-xs font-bold">
+          <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-[#142844] border border-slate-200 dark:border-[#254a75] rounded-xl text-xs font-bold">
             <button
               type="button"
               onClick={() => handleTabChange('signin')}
               className={`py-2 rounded-lg transition-all cursor-pointer ${
                 activeTab === 'signin'
                   ? 'bg-[#1c78bc] text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Log In
@@ -214,7 +214,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className={`py-2 rounded-lg transition-all cursor-pointer ${
                 activeTab === 'signup'
                   ? 'bg-[#8bc53f] text-slate-950 font-black shadow-sm'
-                  : 'text-slate-300 hover:text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Registration
@@ -229,7 +229,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full h-11 px-4 rounded-xl border border-[#2c5484] bg-[#142844] hover:bg-[#204066] text-white font-bold text-xs flex items-center justify-center gap-3 transition-colors cursor-pointer shadow-md disabled:opacity-50"
+            className="w-full h-11 px-4 rounded-xl border border-slate-300 dark:border-[#2c5484] bg-slate-50 hover:bg-slate-100 dark:bg-[#142844] dark:hover:bg-[#204066] text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-3 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -253,23 +253,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
 
           <div className="relative flex items-center justify-center">
-            <div className="w-full border-t border-[#254a75]" />
-            <span className="absolute bg-[#1c385c] px-3 text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+            <div className="w-full border-t border-slate-200 dark:border-[#254a75]" />
+            <span className="absolute bg-white dark:bg-[#1c385c] px-3 text-[11px] font-bold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
               or with email
             </span>
           </div>
 
           {/* Feedback Alerts */}
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-300 text-xs flex items-start gap-2 leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-500/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2 leading-relaxed">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
 
           {successNotice && (
-            <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-xs flex items-start gap-2 leading-relaxed">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/50 text-emerald-700 dark:text-emerald-300 text-xs flex items-start gap-2 leading-relaxed">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <span>{successNotice}</span>
             </div>
           )}
@@ -277,7 +277,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {/* Email Field */}
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-200 uppercase tracking-wider">Email Address</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Email Address</label>
               <div className="relative flex items-center">
                 <Mail className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
                 <input
@@ -286,7 +286,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   placeholder="player@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full h-10 pl-9 pr-3 rounded-xl border border-[#254a75] bg-[#142844] text-sm text-white placeholder:text-slate-400 focus:outline-hidden focus:border-[#00c8ff] transition-colors"
+                  className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-300 dark:border-[#254a75] bg-slate-50 dark:bg-[#142844] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:border-[#00c8ff] transition-colors"
                 />
               </div>
             </div>
@@ -294,7 +294,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {/* Password Field */}
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold text-slate-200 uppercase tracking-wider">Password</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Password</label>
                 {activeTab === 'signin' && (
                   <button
                     type="button"
@@ -302,7 +302,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       sounds.playClick();
                       setSuccessNotice('Password reset link will be sent to your email.');
                     }}
-                    className="text-[11px] text-[#23a8ff] hover:text-white cursor-pointer font-medium"
+                    className="text-[11px] text-[#0066cc] dark:text-[#23a8ff] hover:underline cursor-pointer font-medium"
                   >
                     Forgot password?
                   </button>
@@ -316,13 +316,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full h-10 pl-9 pr-10 rounded-xl border border-[#1c406d] bg-[#0b192c] text-sm text-white placeholder:text-slate-500 focus:outline-hidden focus:border-[#0099ff] transition-colors"
+                  className="w-full h-10 pl-9 pr-10 rounded-xl border border-slate-300 dark:border-[#1c406d] bg-slate-50 dark:bg-[#0b192c] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-[#0099ff] transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 text-slate-400 hover:text-white cursor-pointer"
+                  className="absolute right-3 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -332,7 +332,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {/* Confirm Password (Signup only) */}
             {activeTab === 'signup' && (
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">Confirm Password</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Confirm Password</label>
                 <div className="relative flex items-center">
                   <Lock className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
                   <input
@@ -341,13 +341,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     placeholder="••••••••"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full h-10 pl-9 pr-10 rounded-xl border border-[#1c406d] bg-[#0b192c] text-sm text-white placeholder:text-slate-500 focus:outline-hidden focus:border-[#0099ff] transition-colors"
+                    className="w-full h-10 pl-9 pr-10 rounded-xl border border-slate-300 dark:border-[#1c406d] bg-slate-50 dark:bg-[#0b192c] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-hidden focus:border-[#0099ff] transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                    className="absolute right-3 text-slate-400 hover:text-white cursor-pointer"
+                    className="absolute right-3 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -362,9 +362,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="checkbox"
                   checked={agreeTerms}
                   onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="mt-0.5 rounded border-[#1c406d] bg-[#0b192c] text-[#0099ff] focus:ring-0"
+                  className="mt-0.5 rounded border-slate-300 dark:border-[#1c406d] bg-slate-50 dark:bg-[#0b192c] text-[#0099ff] focus:ring-0"
                 />
-                <span className="text-[11px] text-slate-400 leading-tight">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
                   I certify that I am 18+ years of age and accept the platform rules & terms.
                 </span>
               </label>
@@ -374,7 +374,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-11 mt-2 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] active:scale-[0.99] text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(139,197,63,0.4)] transition-all cursor-pointer disabled:opacity-50"
+              className="w-full h-11 mt-2 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] active:scale-[0.99] text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-50"
             >
               {loading ? (
                 <span>Please wait...</span>
@@ -393,8 +393,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </form>
 
           {/* Trust footer */}
-          <div className="pt-2 flex items-center justify-center gap-2 text-[10px] text-slate-400 font-medium">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#23a8ff]" />
+          <div className="pt-2 flex items-center justify-center gap-2 text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#0066cc] dark:text-[#23a8ff]" />
             <span>256-Bit SSL Encrypted</span>
             <span>·</span>
             <span>Instant UPI Withdrawals</span>
