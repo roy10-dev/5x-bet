@@ -146,31 +146,35 @@ export const MobileGameView: React.FC<MobileGameViewProps> = ({
         </button>
       </div>
 
-      {/* 2. 1xBet Match Station Scoreboard Card */}
-      <div className="relative bg-[#10243e] border border-[#1c406d] rounded-2xl p-4 shadow-lg overflow-hidden">
+      {/* 2. 5XBET Match Station Scoreboard Card */}
+      <div className="relative bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.5)] overflow-hidden text-white backdrop-blur-sm">
         {/* Subtle freeze indicator badge */}
         {isLocked && (
-          <div className="absolute top-0 right-0 left-0 bg-rose-600 text-white text-[10px] font-extrabold py-0.5 text-center tracking-wider uppercase animate-pulse">
+          <div className="absolute top-0 right-0 left-0 bg-rose-600 text-white text-[10px] font-black py-0.5 text-center tracking-wider uppercase animate-pulse shadow-md">
             MARKET FROZEN (COMPUTING RESULT)
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-1 pb-3 border-b border-[#1c406d]/80">
+        <div className="flex items-center justify-between pt-1 pb-3 border-b border-[#214775]">
           <div>
-            <div className="text-[11px] text-slate-400 font-semibold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-              <span>LIVE WINGO 1M</span>
+            <div className="text-[11px] text-cyan-300 font-bold flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+              <span className="uppercase tracking-wide">LIVE WINGO 1M</span>
             </div>
-            <div className="text-sm font-black font-mono text-white tracking-wider mt-0.5">
+            <div className="text-base font-black font-mono text-white tracking-wider mt-0.5 text-cyan-200">
               #{currentRoundId}
             </div>
           </div>
 
           <div className="text-right">
-            <div className="text-[11px] text-slate-400 font-medium">COUNTDOWN</div>
+            <div className="text-[10px] text-slate-300 font-bold uppercase tracking-wider">COUNTDOWN</div>
             <div
-              className={`text-2xl font-black font-mono tracking-tight tabular-nums ${
-                secondsRemaining <= 5 ? 'text-rose-400 animate-pulse' : 'text-white'
+              className={`text-3xl font-black font-mono tracking-tight tabular-nums ${
+                isLocked
+                  ? 'text-rose-400 animate-pulse drop-shadow-[0_0_12px_rgba(244,63,94,0.6)]'
+                  : secondsRemaining <= 10
+                  ? 'text-amber-400 animate-pulse drop-shadow-[0_0_12px_rgba(251,191,36,0.6)]'
+                  : 'text-white drop-shadow-[0_0_14px_rgba(0,229,255,0.4)]'
               }`}
             >
               {formattedTime}
@@ -180,23 +184,23 @@ export const MobileGameView: React.FC<MobileGameViewProps> = ({
 
         {/* Recent outcomes strip */}
         <div className="pt-3 flex items-center justify-between">
-          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-            <Flame className="w-3 h-3 text-amber-400" />
+          <div className="text-[10px] font-black text-amber-300 uppercase tracking-wider flex items-center gap-1">
+            <Flame className="w-3.5 h-3.5 text-amber-400" />
             <span>RECENT:</span>
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto">
-            {recentResults.slice(0, 5).map((item) => {
+            {recentResults.slice(0, 6).map((item) => {
               const colorType = getNumberColor(item.winningNumber);
               let chipBg = 'bg-[#15325b] text-white border-[#27538d]';
-              if (colorType === 'green') chipBg = 'bg-emerald-950/90 text-emerald-300 border-emerald-500/60 shadow-[0_0_6px_rgba(16,185,129,0.3)]';
-              if (colorType === 'red') chipBg = 'bg-rose-950/90 text-rose-300 border-rose-500/60 shadow-[0_0_6px_rgba(244,63,94,0.3)]';
-              if (colorType === 'violet-red') chipBg = 'bg-purple-950/90 text-purple-200 border-purple-500/60';
-              if (colorType === 'violet-green') chipBg = 'bg-teal-950/90 text-teal-200 border-teal-500/60';
+              if (colorType === 'green') chipBg = 'bg-emerald-950 text-emerald-300 border-emerald-500/70 shadow-[0_0_8px_rgba(16,185,129,0.4)]';
+              if (colorType === 'red') chipBg = 'bg-rose-950 text-rose-300 border-rose-500/70 shadow-[0_0_8px_rgba(244,63,94,0.4)]';
+              if (colorType === 'violet-red') chipBg = 'bg-purple-950 text-purple-200 border-purple-500/70 shadow-[0_0_8px_rgba(168,85,247,0.4)]';
+              if (colorType === 'violet-green') chipBg = 'bg-teal-950 text-teal-200 border-teal-500/70 shadow-[0_0_8px_rgba(20,184,166,0.4)]';
 
               return (
                 <div
                   key={item.roundId}
-                  className={`w-6 h-6 rounded-md border ${chipBg} flex items-center justify-center font-mono font-black text-xs shrink-0`}
+                  className={`w-7 h-7 rounded-lg border-2 ${chipBg} flex items-center justify-center font-mono font-black text-xs shrink-0`}
                 >
                   {item.winningNumber}
                 </div>
@@ -207,20 +211,20 @@ export const MobileGameView: React.FC<MobileGameViewProps> = ({
       </div>
 
       {/* 3. 5XBET Mobile Sports Odds Grid */}
-      <div className="bg-[#1c385c] border border-[#2c5484] rounded-2xl p-4 shadow-lg space-y-3.5 relative">
+      <div className="bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.5)] space-y-4 relative backdrop-blur-sm">
         {/* Mobile Guest Auth Callout: BOTH Log In & Register */}
         {!isAuthenticated && (
-          <div className="bg-[#142844] border border-[#2c5484] p-3 rounded-xl flex items-center justify-between gap-2 shadow-md">
+          <div className="bg-gradient-to-r from-[#173a66] to-[#123157] border border-[#2c5484] p-3 rounded-xl flex items-center justify-between gap-2 shadow-md">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-[#0099ff]/20 flex items-center justify-center shrink-0 border border-[#0099ff]/30">
-                <Lock className="w-3.5 h-3.5 text-[#23a8ff]" />
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0099ff] to-[#0055b3] flex items-center justify-center shrink-0 border border-[#00c8ff]/40 shadow-xs">
+                <Lock className="w-4 h-4 text-white" />
               </div>
               <div className="text-[11px] leading-tight">
                 <div className="font-extrabold text-white flex items-center gap-1">
                   <span>Sign In to Place Bets</span>
-                  <span className="text-[9px] bg-[#8bc53f]/20 text-[#8bc53f] font-bold px-1 rounded border border-[#8bc53f]/40">₹100 Bonus</span>
+                  <span className="text-[9px] bg-[#8bc53f] text-slate-950 font-black px-1.5 py-0.2 rounded uppercase">₹100 Bonus</span>
                 </div>
-                <div className="text-slate-300 text-[10px] truncate mt-0.5">
+                <div className="text-cyan-200 text-[10px] truncate mt-0.5">
                   Official 5XBET Royale Arena
                 </div>
               </div>
@@ -229,14 +233,14 @@ export const MobileGameView: React.FC<MobileGameViewProps> = ({
               <button
                 type="button"
                 onClick={() => onRequireAuth?.('signin')}
-                className="px-2.5 py-1.5 rounded-lg bg-[#1c78bc] active:scale-95 text-white font-black text-[11px] whitespace-nowrap transition-transform cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-[#1875bb] hover:bg-[#1e8de0] active:scale-95 text-white font-black text-xs whitespace-nowrap transition-transform cursor-pointer shadow-sm border border-[#3ba1f0]/40"
               >
                 Log In
               </button>
               <button
                 type="button"
                 onClick={() => onRequireAuth?.('signup')}
-                className="px-2.5 py-1.5 rounded-lg bg-[#8bc53f] active:scale-95 text-slate-950 font-black text-[11px] whitespace-nowrap transition-transform cursor-pointer shadow-sm"
+                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#8bc53f] to-[#71a62d] hover:from-[#9de340] active:scale-95 text-slate-950 font-black text-xs whitespace-nowrap transition-transform cursor-pointer shadow-[0_0_8px_rgba(139,197,63,0.4)]"
               >
                 Register
               </button>
@@ -427,10 +431,10 @@ export const MobileGameView: React.FC<MobileGameViewProps> = ({
         </div>
       </div>
 
-      {/* 4. 1xBet Mobile Results & Bets Log */}
-      <div className="bg-[#10243e] border border-[#1c406d] rounded-2xl p-4 shadow-lg space-y-3">
+      {/* 4. 5XBET Mobile Results & Bets Log */}
+      <div className="bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl p-4 shadow-[0_8px_30px_rgba(0,0,0,0.5)] space-y-3.5 backdrop-blur-sm">
         {/* Tab segmented switch */}
-        <div className="grid grid-cols-3 p-1 rounded-xl bg-[#0b192c] text-xs font-bold border border-[#1c406d]">
+        <div className="grid grid-cols-3 p-1 rounded-xl bg-[#091526] text-xs font-black border border-[#1e4270]">
           <button
             type="button"
             onClick={() => {

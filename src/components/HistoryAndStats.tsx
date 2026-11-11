@@ -77,9 +77,9 @@ export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
   const maxFreq = Math.max(1, ...Object.values(numberFrequency));
 
   return (
-    <div className="bg-[#1c385c] border border-[#2c5484] rounded-2xl shadow-lg overflow-hidden flex flex-col text-white">
+    <div className="bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col text-white backdrop-blur-sm">
       {/* 5XBET Navigation Sub-tabs */}
-      <div className="flex items-center border-b border-[#254a75] p-1.5 bg-[#142844] overflow-x-auto gap-1">
+      <div className="flex items-center border-b border-[#214775] p-2 bg-[#091526] overflow-x-auto gap-1.5">
         {[
           { id: 'history', label: 'Match History', icon: History },
           { id: 'chart', label: 'Frequency Chart', icon: BarChart3 },
@@ -96,10 +96,10 @@ export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
                 sounds.playClick();
                 setActiveTab(tab.id as typeof activeTab);
               }}
-              className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                 isActive
-                  ? 'bg-[#0099ff] text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-[#204066]'
+                  ? 'bg-gradient-to-r from-[#0099ff] to-[#0077cc] text-white shadow-[0_0_12px_rgba(0,153,255,0.45)] border border-[#00c8ff]/40'
+                  : 'text-slate-300 hover:text-white hover:bg-[#132c4d]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

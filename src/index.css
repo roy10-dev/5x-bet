@@ -11,7 +11,8 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: #14253d;
+  background: radial-gradient(circle at 50% 0%, #18355c 0%, #0d1e35 45%, #081324 100%);
+  background-attachment: fixed;
   color: #f8fafc;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -24,7 +25,7 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f1c30;
+  background: #081324;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -33,9 +34,44 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #34659f;
+  background: #3b74b8;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Eye-catching glowing effects */
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.02); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.glow-cyan {
+  box-shadow: 0 0 20px rgba(0, 229, 255, 0.25);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
+}
+
+.glow-ruby {
+  box-shadow: 0 0 20px rgba(244, 63, 94, 0.25);
+}
+
+.glow-violet {
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
+}
+
+.glow-gold {
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
 }

@@ -17,6 +17,10 @@ import {
   Copy,
   Check,
   Zap,
+  HelpCircle,
+  Flame,
+  Plus,
+  ArrowDownToLine,
 } from 'lucide-react';
 import {
   BetCategory,
@@ -680,21 +684,71 @@ export default function App() {
 
             {/* 1B. Dedicated Web Desktop Interface (Auto-displayed on tablet & desktop screens >= 768px) */}
             <div className="hidden md:block space-y-6">
-              {/* 5XBET Ticker Announcement Banner */}
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#1c385c] border border-[#2c5484] text-xs text-slate-200 shadow-md">
-                <div className="flex items-center gap-2 truncate">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                  <span className="truncate">
-                    Official 5XBET Arena: 60s live round cycle active with authoritative server sync and instant UPI payouts.
-                  </span>
+              {/* 5XBET Cinematic Hero Arena Marquee Spotlight */}
+              <div className="relative rounded-2xl overflow-hidden border border-[#2b598f] shadow-[0_12px_36px_rgba(0,0,0,0.5)] bg-[#0a182c]">
+                <div className="relative h-44 lg:h-48 w-full overflow-hidden">
+                  <img
+                    src="/src/assets/images/hero_arena_banner_1794383973677.jpg"
+                    alt="5XBET Live Sportsbook Arena"
+                    className="w-full h-full object-cover object-center"
+                    referrerPolicy="no-referrer"
+                  />
+                  {/* Deep futuristic gradient scrim */}
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#071324] via-[#091b33]/90 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#09182b] via-transparent to-black/30" />
+
+                  {/* Banner Content */}
+                  <div className="absolute inset-0 p-5 lg:p-6 flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-2.5 w-2.5 relative">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,1)]"></span>
+                        </span>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-[#00e5ff] drop-shadow-sm">
+                          5XBET ROYALE LIVE MATCH
+                        </span>
+                        <span className="text-white/40 text-xs">·</span>
+                        <span className="text-[11px] font-mono text-amber-300 font-bold bg-amber-950/70 border border-amber-500/40 px-2 py-0.5 rounded-full">
+                          9.00x MAX ODDS
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setIsHowToPlayOpen(true)}
+                        className="h-7 px-3 rounded-lg bg-black/60 hover:bg-black/80 text-white font-bold text-xs flex items-center gap-1.5 border border-white/20 transition-all cursor-pointer backdrop-blur-xs"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5 text-[#00e5ff]" />
+                        <span>Game Rules</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1">
+                      <h2 className="text-2xl lg:text-3xl font-black italic tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+                        WinGo 1-Minute Live Prediction Arena
+                      </h2>
+                      <p className="text-xs lg:text-sm text-cyan-100/90 font-medium max-w-xl drop-shadow-sm">
+                        Real-time 60s rounds · Server-synchronized risk minimization · Instant UPI settlements with ₹100 starting bonus.
+                      </p>
+                    </div>
+
+                    {/* Live winners scrolling ticker */}
+                    <div className="flex items-center gap-4 text-xs bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 w-fit">
+                      <div className="flex items-center gap-1.5 text-amber-300 font-black">
+                        <Flame className="w-3.5 h-3.5" />
+                        <span>LIVE HITS:</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-[11px] font-mono text-slate-200">
+                        <span>🔥 @vip_904 won <strong className="text-emerald-400">₹4,500</strong> on Violet</span>
+                        <span className="text-white/20">|</span>
+                        <span>⚡ @lucky_7 hit <strong className="text-cyan-300">#7</strong> (9.00x)</span>
+                        <span className="text-white/20">|</span>
+                        <span>🏆 Mega Round Pool: <strong className="text-amber-300">₹2,84,000+</strong></span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsHowToPlayOpen(true)}
-                  className="text-[#00e5ff] hover:text-white font-bold text-xs shrink-0 cursor-pointer transition-colors"
-                >
-                  Market Rules & Odds
-                </button>
               </div>
 
               {/* Desktop 2-Column Responsive Layout */}
@@ -737,71 +791,86 @@ export default function App() {
 
         {/* SCREEN 2: ACTIVITY & REWARDS */}
         {activeNavTab === 'activity' && (
-          <div className="max-w-3xl mx-auto space-y-6">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-                Activity & Rewards
-              </h1>
-              <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                Participate in prediction milestones and claim bonus turnover rebates.
-              </p>
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-black italic tracking-tight text-white flex items-center gap-2">
+                  <span>Activity & Prediction Rewards</span>
+                  <span className="text-xs bg-[#00e5ff]/20 text-[#00e5ff] px-2.5 py-0.5 rounded-full font-bold border border-[#00e5ff]/40">
+                    LIVE CHALLENGES
+                  </span>
+                </h1>
+                <p className="text-xs sm:text-sm text-cyan-200/80 mt-1">
+                  Complete prediction streaks and earn automated turnover bonuses credited directly to your wallet.
+                </p>
+              </div>
             </div>
 
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-stone-800 pb-2 border-b border-stone-100">
-                <Trophy className="w-4 h-4 text-stone-700" />
-                <span>Active Milestones</span>
+            <div className="bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl p-5 sm:p-6 shadow-[0_12px_40px_rgba(0,0,0,0.45)] space-y-5 text-white backdrop-blur-sm">
+              <div className="flex items-center gap-2.5 text-xs font-black uppercase tracking-wider text-amber-300 pb-3 border-b border-[#214775]">
+                <Trophy className="w-4 h-4 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
+                <span>Active Win Milestones</span>
               </div>
 
-              <div className="divide-y divide-stone-100">
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-semibold text-sm text-stone-900">Daily Prediction Streak</div>
-                    <p className="text-xs text-stone-500 mt-0.5">Win 5 color predictions consecutively in one session.</p>
+              <div className="divide-y divide-[#1f4777]/70">
+                <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="font-extrabold text-base text-white flex items-center gap-2">
+                      <span>Daily 5-Streak Predictor</span>
+                      <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-black">
+                        HOT
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300">Win 5 color predictions consecutively in one session.</p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-mono font-bold text-sm text-emerald-700 block">+₹2,500</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sounds.playClick();
-                        alert('Challenge active! Place bets to progress your streak.');
-                      }}
-                      className="mt-1 px-3 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold text-xs transition-colors cursor-pointer"
-                    >
-                      View Progress
-                    </button>
-                  </div>
-                </div>
-
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-semibold text-sm text-stone-900">Super 9x Number Hunter</div>
-                    <p className="text-xs text-stone-500 mt-0.5">Place an exact winning single-digit number bet.</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-mono font-bold text-sm text-emerald-700 block">+₹10,000 Pool</span>
+                  <div className="flex items-center sm:flex-col sm:items-end justify-between sm:justify-center gap-2 shrink-0">
+                    <span className="font-mono font-black text-base text-emerald-400">+₹2,500</span>
                     <button
                       type="button"
                       onClick={() => {
                         sounds.playClick();
                         setActiveNavTab('home');
                       }}
-                      className="mt-1 px-3 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs transition-colors cursor-pointer"
+                      className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#0099ff] to-[#0077cc] hover:from-[#1aa3ff] hover:to-[#0088e6] text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md"
                     >
-                      Play Now
+                      Play Streak
                     </button>
                   </div>
                 </div>
 
-                <div className="py-4 flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-semibold text-sm text-stone-900">High Roller Turnover Volume</div>
-                    <p className="text-xs text-stone-500 mt-0.5">Accumulate ₹50,000 in lifetime turnover volume.</p>
+                <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="font-extrabold text-base text-white flex items-center gap-2">
+                      <span>Super 9.00x Digit Hunter</span>
+                      <span className="text-[10px] bg-purple-950 text-purple-300 border border-purple-500/50 px-2 py-0.5 rounded font-black">
+                        9.00x
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300">Hit any exact single digit (0–9) on an active 60-second round.</p>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-mono font-bold text-sm text-stone-900 block">VIP Tier 3</span>
-                    <span className="text-[11px] text-stone-400 font-mono mt-0.5 block">
+                  <div className="flex items-center sm:flex-col sm:items-end justify-between sm:justify-center gap-2 shrink-0">
+                    <span className="font-mono font-black text-base text-amber-300">+₹10,000 Pool</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playClick();
+                        setActiveNavTab('home');
+                      }}
+                      className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-[#8bc53f] to-[#6ea32f] hover:from-[#9de340] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md"
+                    >
+                      Hunt Digit
+                    </button>
+                  </div>
+                </div>
+
+                <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="font-extrabold text-base text-white">High Roller Turnover Volume</div>
+                    <p className="text-xs text-slate-300">Accumulate ₹50,000 in lifetime betting turnover.</p>
+                  </div>
+                  <div className="flex items-center sm:flex-col sm:items-end justify-between sm:justify-center gap-1.5 shrink-0">
+                    <span className="font-mono font-black text-sm text-cyan-300">VIP Tier 3 Milestone</span>
+                    <span className="text-[11px] text-slate-400 font-mono">
                       Current: ₹{vipProgress.totalVolume.toLocaleString()}
                     </span>
                   </div>
@@ -813,93 +882,114 @@ export default function App() {
 
         {/* SCREEN 3: PROMOTION & REFERRALS */}
         {activeNavTab === 'promotion' && (
-          <div className="max-w-3xl mx-auto space-y-6">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-                Agency & Referrals
-              </h1>
-              <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                Invite fellow players and earn recurring turnover rebates every round.
-              </p>
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-black italic tracking-tight text-white flex items-center gap-2">
+                  <span>Agency & High-Roller Club</span>
+                  <span className="text-xs bg-amber-400/20 text-amber-300 px-2.5 py-0.5 rounded-full font-bold border border-amber-400/40">
+                    1.2% REBATE
+                  </span>
+                </h1>
+                <p className="text-xs sm:text-sm text-cyan-200/80 mt-1">
+                  Invite players and earn recurring turnover rebates credited authoritatively every round.
+                </p>
+              </div>
+            </div>
+
+            {/* VIP High Roller Showcase Card */}
+            <div className="relative rounded-2xl overflow-hidden border border-[#2b598f] shadow-2xl bg-gradient-to-r from-[#0c1c33] via-[#10243e] to-[#0a182c]">
+              <div className="grid grid-cols-1 md:grid-cols-12 items-center">
+                <div className="md:col-span-5 p-4 sm:p-6 flex items-center justify-center">
+                  <img
+                    src="/src/assets/images/vip_royale_card_1794383972329.jpg"
+                    alt="VIP Royale High Roller Card"
+                    className="w-full max-w-[280px] rounded-xl shadow-2xl border border-amber-400/30 object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="md:col-span-7 p-5 sm:p-6 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase text-amber-300 tracking-wider">
+                    <Crown className="w-4 h-4 text-amber-400" />
+                    <span>Exclusive VIP Partner Program</span>
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-black text-white italic">
+                    Earn Up to 1.2% Real-Time Volume Rebate
+                  </h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Every stake placed by your invited players generates lifetime automatic cashback. Settlements occur simultaneously with round conclusion.
+                  </p>
+                  <div className="pt-2 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={copyReferralLink}
+                      className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#8bc53f] to-[#71a62d] hover:from-[#9de340] text-slate-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-lg"
+                    >
+                      {copiedInvite ? <Check className="w-4 h-4 text-slate-950" /> : <Copy className="w-4 h-4" />}
+                      <span>{copiedInvite ? 'Copied Link!' : 'Copy Partner Invite Link'}</span>
+                    </button>
+                    <span className="font-mono text-xs text-cyan-300 font-bold bg-[#081526] px-3 py-2 rounded-lg border border-[#1e4270]">
+                      Code: 4728097
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Stat Summary Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs">
-                <div className="text-xs text-stone-500 font-medium">Total Rebate Earned</div>
-                <div className="text-2xl font-bold font-mono text-stone-900 mt-1 tabular-nums">₹14,850.00</div>
-              </div>
-              <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs">
-                <div className="text-xs text-stone-500 font-medium">Referred Players</div>
-                <div className="text-2xl font-bold font-mono text-stone-900 mt-1 tabular-nums">28 Active</div>
-              </div>
-              <div className="bg-white border border-stone-200/90 rounded-2xl p-5 shadow-xs">
-                <div className="text-xs text-stone-500 font-medium">Current Commission Rate</div>
-                <div className="text-2xl font-bold font-mono text-emerald-700 mt-1">1.2% Volume</div>
-              </div>
-            </div>
-
-            {/* Invitation Code & Copy Link Card */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-stone-800 pb-2 border-b border-stone-100">
-                <Gift className="w-4 h-4 text-stone-700" />
-                <span>Your Referral Details</span>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-stone-50 border border-stone-200/80">
-                  <div>
-                    <div className="text-xs text-stone-500">Unique Invite Code</div>
-                    <div className="font-mono font-bold text-stone-900 text-base mt-0.5">4728097</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={copyReferralLink}
-                    className="h-9 px-4 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                  >
-                    {copiedInvite ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedInvite ? 'Copied to Clipboard' : 'Copy Invitation Link'}</span>
-                  </button>
+              <div className="bg-gradient-to-b from-[#152e50] to-[#0a182c] border border-[#255085] rounded-2xl p-5 shadow-lg">
+                <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Rebate Earned</div>
+                <div className="text-2xl sm:text-3xl font-black font-mono text-emerald-400 mt-1 tabular-nums">
+                  ₹14,850.00
                 </div>
-
-                <div className="text-xs text-stone-500 leading-relaxed">
-                  Rebates are calculated automatically at round settlement and credited to your wallet in real time.
+              </div>
+              <div className="bg-gradient-to-b from-[#152e50] to-[#0a182c] border border-[#255085] rounded-2xl p-5 shadow-lg">
+                <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Referred Players</div>
+                <div className="text-2xl sm:text-3xl font-black font-mono text-white mt-1 tabular-nums">
+                  28 Active
+                </div>
+              </div>
+              <div className="bg-gradient-to-b from-[#152e50] to-[#0a182c] border border-[#255085] rounded-2xl p-5 shadow-lg">
+                <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Commission Tier</div>
+                <div className="text-2xl sm:text-3xl font-black font-mono text-amber-300 mt-1">
+                  1.2% Volume
                 </div>
               </div>
             </div>
 
             {/* Tier Table */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-3">
-              <div className="text-xs font-semibold text-stone-800">Turnover Rebate Tiers</div>
+            <div className="bg-gradient-to-b from-[#152e50] to-[#0a182c] border border-[#255085] rounded-2xl p-5 sm:p-6 shadow-xl space-y-3 text-white">
+              <div className="text-xs font-black uppercase tracking-wider text-slate-300">Turnover Rebate Tiers</div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-stone-50 text-stone-500 text-[11px] font-semibold border-b border-stone-100">
+                  <thead className="bg-[#091526] text-slate-300 text-[11px] font-bold uppercase tracking-wider border-b border-[#214775]">
                     <tr>
-                      <th className="py-2.5 px-3">Partner Level</th>
-                      <th className="py-2.5 px-3">Monthly Player Volume</th>
-                      <th className="py-2.5 px-3 text-right">Rebate %</th>
+                      <th className="py-3 px-3">Partner Level</th>
+                      <th className="py-3 px-3">Monthly Player Volume</th>
+                      <th className="py-3 px-3 text-right">Rebate %</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100 font-mono">
-                    <tr>
-                      <td className="py-2.5 px-3 font-semibold text-stone-900">Tier 1 Partner</td>
-                      <td className="py-2.5 px-3 text-stone-600">₹0 – ₹1,00,000</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-700 font-bold">0.6%</td>
+                  <tbody className="divide-y divide-[#1f4777]/50 font-mono">
+                    <tr className="hover:bg-[#132c4d]/50 transition-colors">
+                      <td className="py-3 px-3 font-bold text-white">Tier 1 Partner</td>
+                      <td className="py-3 px-3 text-slate-300">₹0 – ₹1,00,000</td>
+                      <td className="py-3 px-3 text-right text-emerald-400 font-black">0.6%</td>
                     </tr>
-                    <tr>
-                      <td className="py-2.5 px-3 font-semibold text-stone-900">Tier 2 Partner</td>
-                      <td className="py-2.5 px-3 text-stone-600">₹1,00,001 – ₹5,00,000</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-700 font-bold">0.8%</td>
+                    <tr className="hover:bg-[#132c4d]/50 transition-colors">
+                      <td className="py-3 px-3 font-bold text-white">Tier 2 Partner</td>
+                      <td className="py-3 px-3 text-slate-300">₹1,00,001 – ₹5,00,000</td>
+                      <td className="py-3 px-3 text-right text-emerald-400 font-black">0.8%</td>
                     </tr>
-                    <tr>
-                      <td className="py-2.5 px-3 font-semibold text-stone-900">Tier 3 Partner</td>
-                      <td className="py-2.5 px-3 text-stone-600">₹5,00,001 – ₹20,00,000</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-700 font-bold">1.0%</td>
+                    <tr className="hover:bg-[#132c4d]/50 transition-colors">
+                      <td className="py-3 px-3 font-bold text-white">Tier 3 Partner</td>
+                      <td className="py-3 px-3 text-slate-300">₹5,00,001 – ₹20,00,000</td>
+                      <td className="py-3 px-3 text-right text-emerald-400 font-black">1.0%</td>
                     </tr>
-                    <tr>
-                      <td className="py-2.5 px-3 font-semibold text-stone-900">Master Partner</td>
-                      <td className="py-2.5 px-3 text-stone-600">₹20,00,000+</td>
-                      <td className="py-2.5 px-3 text-right text-emerald-700 font-bold">1.2%</td>
+                    <tr className="hover:bg-[#132c4d]/50 transition-colors bg-[#0f2847]/40">
+                      <td className="py-3 px-3 font-black text-amber-300">Master Partner</td>
+                      <td className="py-3 px-3 text-slate-200">₹20,00,000+</td>
+                      <td className="py-3 px-3 text-right text-amber-300 font-black">1.2%</td>
                     </tr>
                   </tbody>
                 </table>
@@ -910,46 +1000,49 @@ export default function App() {
 
         {/* SCREEN 4: ACCOUNT & PROFILE */}
         {activeNavTab === 'account' && (
-          <div className="max-w-3xl mx-auto space-y-6">
+          <div className="max-w-4xl mx-auto space-y-6">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-                Account & Settings
+              <h1 className="text-2xl sm:text-3xl font-black italic tracking-tight text-white flex items-center gap-2">
+                <span>Account & VIP Membership</span>
+                <span className="text-xs bg-[#8bc53f]/20 text-[#8bc53f] px-2.5 py-0.5 rounded-full font-bold border border-[#8bc53f]/40">
+                  VIP LEVEL {vipProgress.currentLevel}
+                </span>
               </h1>
-              <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                Manage your credentials, VIP membership progression, and wallet.
+              <p className="text-xs sm:text-sm text-cyan-200/80 mt-1">
+                Manage your credentials, VIP turnover progression, and live wallet balance.
               </p>
             </div>
 
             {/* Profile Overview Card */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-gradient-to-b from-[#152e50] via-[#10243e] to-[#0a182c] border border-[#255085] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-full bg-stone-100 border border-stone-200 flex items-center justify-center font-bold text-lg text-stone-800">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0099ff] to-[#0055b3] border-2 border-[#00c8ff]/50 flex items-center justify-center font-black text-xl text-white shadow-[0_0_15px_rgba(0,153,255,0.4)]">
                   {user?.avatar ? (
-                    <img src={user.avatar} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                    <img src={user.avatar} alt="Profile" className="w-full h-full rounded-2xl object-cover" />
                   ) : user?.name ? (
                     user.name[0].toUpperCase()
                   ) : (
-                    <User className="w-6 h-6 text-stone-500" />
+                    <User className="w-7 h-7 text-white" />
                   )}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-stone-900 text-base">
+                    <h3 className="font-black text-white text-lg">
                       {user?.name || (user ? 'Registered Member' : 'Guest Player')}
                     </h3>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800">
-                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                      {user && !user.isDemo ? 'Verified' : 'Guest'}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-[10px] font-black text-emerald-300">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                      {user && !user.isDemo ? 'Verified Account' : 'Guest Mode (₹100 Auto)'}
                     </span>
                   </div>
-                  <div className="text-xs text-stone-500 font-mono flex items-center gap-2 mt-1">
-                    <span>UID: {user?.uid || 'Guest'}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>VIP Tier {vipProgress.currentLevel}</span>
+                  <div className="text-xs text-slate-300 font-mono flex items-center gap-2 mt-1">
+                    <span className="text-cyan-300">UID: {user?.uid || 'Guest'}</span>
+                    <span className="text-white/30">·</span>
+                    <span className="text-amber-300">VIP Tier {vipProgress.currentLevel}</span>
                     {user?.email && (
                       <>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate max-w-[180px]">{user.email}</span>
+                        <span className="text-white/30">·</span>
+                        <span className="truncate max-w-[180px] text-slate-300">{user.email}</span>
                       </>
                     )}
                   </div>
@@ -961,9 +1054,9 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="h-9 px-3.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-700 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-9 px-4 rounded-xl border border-rose-500/40 hover:bg-rose-950/40 text-rose-300 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <LogOut className="w-3.5 h-3.5 text-stone-500" />
+                    <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
                   </button>
                 ) : (
@@ -973,72 +1066,38 @@ export default function App() {
                       sounds.playClick();
                       setIsAuthOpen(true);
                     }}
-                    className="h-9 px-4 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                    className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#0099ff] to-[#0077cc] hover:from-[#1aa3ff] text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-lg"
                   >
-                    <LogIn className="w-3.5 h-3.5" />
+                    <LogIn className="w-4 h-4" />
                     <span>Sign In / Register</span>
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Account Security & Verification Card */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-stone-700" />
-                  <span className="text-xs font-bold text-stone-900">Security & Account Verification</span>
-                </div>
-                <span className="text-[11px] font-semibold text-stone-500">
-                  {user && !user.isDemo ? 'Active Session' : 'Guest Session'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/60 text-xs">
-                  <div className="text-stone-400 font-medium text-[11px]">Authentication</div>
-                  <div className="font-semibold text-stone-800 mt-0.5 truncate">
-                    {user?.email ? (user.email.includes('gmail') ? 'Google Verified' : 'Email Verified') : 'Unauthenticated'}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/60 text-xs">
-                  <div className="text-stone-400 font-medium text-[11px]">Data Encryption</div>
-                  <div className="font-semibold text-stone-800 mt-0.5">256-Bit SSL Protected</div>
-                </div>
-                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/60 text-xs">
-                  <div className="text-stone-400 font-medium text-[11px]">Withdrawals</div>
-                  <div className="font-semibold text-stone-800 mt-0.5">Instant UPI / IMPS</div>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-stone-400 pt-1">
-                All rounds, bet slips, and balance settlements are permanently ledgered and secured against your account ID.
-              </p>
-            </div>
-
             {/* VIP Turnover Progress Meter */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+            <div className="bg-gradient-to-b from-[#152e50] to-[#0a182c] border border-[#255085] rounded-2xl p-5 sm:p-6 shadow-xl space-y-4 text-white">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Crown className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-bold text-stone-900">VIP Loyalty Progress</span>
+                  <Crown className="w-4 h-4 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]" />
+                  <span className="text-xs font-black uppercase tracking-wider text-white">VIP Loyalty Status</span>
                 </div>
-                <span className="text-xs font-mono font-semibold text-stone-500">
+                <span className="text-xs font-mono font-black text-amber-300">
                   VIP {vipProgress.currentLevel} → VIP {vipProgress.nextLevel}
                 </span>
               </div>
 
               {/* Progress bar */}
               <div className="space-y-1.5">
-                <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                <div className="w-full h-2.5 bg-[#081526] rounded-full overflow-hidden border border-[#1e4270] p-0.5">
                   <div
-                    className="h-full bg-stone-900 rounded-full transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-amber-400 via-amber-500 to-[#8bc53f] rounded-full transition-all duration-500 shadow-sm"
                     style={{ width: `${Math.max(4, Math.min(100, vipProgress.progressPercent))}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-mono text-stone-500 pt-0.5">
-                  <span>Current Turnover: ₹{vipProgress.totalVolume.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                  <span>Target: ₹{vipProgress.nextTierTarget.toLocaleString('en-IN')}</span>
+                <div className="flex items-center justify-between text-xs font-mono text-slate-300 pt-0.5">
+                  <span>Turnover: <strong className="text-white">₹{vipProgress.totalVolume.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+                  <span>Target: <strong className="text-cyan-300">₹{vipProgress.nextTierTarget.toLocaleString('en-IN')}</strong></span>
                 </div>
               </div>
 
@@ -1049,15 +1108,15 @@ export default function App() {
                   sounds.playClick();
                   setShowVipRoadmap(!showVipRoadmap);
                 }}
-                className="w-full py-2 px-3 rounded-lg bg-stone-50 hover:bg-stone-100 text-stone-700 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-stone-200/80"
+                className="w-full py-2 px-3 rounded-xl bg-[#091526] hover:bg-[#132c4d] text-cyan-300 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-[#1e4270]"
               >
-                <Award className="w-3.5 h-3.5 text-stone-500" />
+                <Award className="w-3.5 h-3.5 text-amber-400" />
                 <span>{showVipRoadmap ? 'Hide Tier Roadmap' : 'View All 10 VIP Tiers & Perks'}</span>
                 {showVipRoadmap ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
 
               {showVipRoadmap && (
-                <div className="space-y-1.5 pt-2 border-t border-stone-100 animate-in fade-in duration-150">
+                <div className="space-y-1.5 pt-2 border-t border-[#1f4777] animate-in fade-in duration-150">
                   <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
                     {VIP_TIERS.map((tier) => {
                       const isCurrent = vipProgress.currentLevel === tier.level;
@@ -1065,19 +1124,19 @@ export default function App() {
                       return (
                         <div
                           key={tier.level}
-                          className={`p-2.5 rounded-lg text-xs flex items-center justify-between border transition-colors ${
+                          className={`p-2.5 rounded-xl text-xs flex items-center justify-between border transition-colors ${
                             isCurrent
-                              ? 'bg-stone-900 text-white border-stone-900 font-semibold'
+                              ? 'bg-gradient-to-r from-[#173d6e] to-[#205294] text-white border-[#00c8ff] font-bold shadow-md'
                               : isCompleted
-                              ? 'bg-stone-50 border-stone-200 text-stone-700'
-                              : 'bg-white border-stone-100 text-stone-400'
+                              ? 'bg-[#091526] border-[#1e4270] text-slate-300'
+                              : 'bg-[#060f1c] border-[#132845] text-slate-500'
                           }`}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold">VIP {tier.level}</span>
-                            <span className="text-[11px] opacity-80">{tier.bonus}</span>
+                            <span className="font-mono font-bold text-cyan-300">VIP {tier.level}</span>
+                            <span className="text-[11px] opacity-90">{tier.bonus}</span>
                           </div>
-                          <span className="font-mono text-[11px]">
+                          <span className="font-mono text-[11px] text-slate-300">
                             {tier.minVolume === 0 ? 'Free' : `₹${tier.minVolume.toLocaleString()}`}
                           </span>
                         </div>
@@ -1088,58 +1147,62 @@ export default function App() {
               )}
             </div>
 
-            {/* Wallet Balance & Recent Transactions */}
-            <div className="bg-white border border-stone-200/90 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+            {/* Wallet Balance & Instant Actions */}
+            <div className="bg-gradient-to-b from-[#152e50] to-[#0a182c] border border-[#255085] rounded-2xl p-5 sm:p-6 shadow-xl space-y-4 text-white">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#214775]">
                 <div>
-                  <div className="text-xs text-stone-500 font-medium">Available Wallet Balance</div>
-                  <div className="text-2xl font-bold font-mono text-stone-900 mt-0.5 tabular-nums">
+                  <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Available Wallet Balance</div>
+                  <div className="text-3xl font-black font-mono text-cyan-300 mt-0.5 tabular-nums drop-shadow-[0_0_12px_rgba(0,229,255,0.4)]">
                     ₹{balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={handleOpenDeposit}
-                    className="h-9 px-3.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs transition-colors cursor-pointer shadow-2xs"
+                    className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#8bc53f] to-[#71a62d] hover:from-[#9de340] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-[0_0_14px_rgba(139,197,63,0.4)] flex items-center gap-1.5"
                   >
-                    Deposit
+                    <Plus className="w-4 h-4 stroke-[3]" />
+                    <span>Deposit Funds</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleOpenWithdraw}
-                    className="h-9 px-3 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-800 font-semibold text-xs transition-colors cursor-pointer"
+                    className="h-10 px-4 rounded-xl bg-[#193d6b] hover:bg-[#204d85] text-white font-bold text-xs uppercase tracking-wider border border-[#2d64a6] transition-colors cursor-pointer flex items-center gap-1.5"
                   >
-                    Withdraw
+                    <ArrowDownToLine className="w-4 h-4 text-cyan-300" />
+                    <span>Withdraw</span>
                   </button>
                 </div>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-stone-800 mb-2">Recent Transactions</div>
+                <div className="text-xs font-black uppercase tracking-wider text-slate-300 mb-2.5">Recent Transactions</div>
                 {transactions.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-stone-400">
+                  <div className="py-6 text-center text-xs text-slate-400">
                     No transactions recorded yet.
                   </div>
                 ) : (
-                  <div className="divide-y divide-stone-100">
+                  <div className="divide-y divide-[#1f4777]/50 font-mono">
                     {transactions.slice(0, 6).map((tx) => (
                       <div key={tx.id} className="py-2.5 flex items-center justify-between text-xs">
                         <div>
-                          <div className="font-medium text-stone-800 capitalize">{tx.details}</div>
-                          <div className="text-[11px] text-stone-400 font-mono mt-0.5">
-                            {new Date(tx.timestamp).toLocaleTimeString()}
+                          <div className="font-bold text-white capitalize font-sans">{tx.details}</div>
+                          <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                            {new Date(tx.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </div>
                         </div>
-                        <div
-                          className={`font-mono font-bold tabular-nums ${
-                            tx.type === 'deposit' || tx.type === 'bet_payout'
-                              ? 'text-emerald-700'
-                              : 'text-stone-600'
-                          }`}
-                        >
-                          {tx.type === 'deposit' || tx.type === 'bet_payout' ? '+' : '-'}₹
-                          {tx.amount.toLocaleString()}
+                        <div className="text-right">
+                          <span
+                            className={`font-black tabular-nums ${
+                              tx.type === 'deposit' || tx.type === 'bet_payout'
+                                ? 'text-emerald-400'
+                                : 'text-rose-400'
+                            }`}
+                          >
+                            {tx.type === 'deposit' || tx.type === 'bet_payout' ? '+' : '-'}₹
+                            {tx.amount.toLocaleString()}
+                          </span>
                         </div>
                       </div>
                     ))}
@@ -1152,13 +1215,13 @@ export default function App() {
       </main>
 
       {/* 3. Mobile Floating Bottom Navigation Bar (Hidden on Desktop) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-sm">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#09172c]/95 backdrop-blur-lg border-t border-[#1e4270] px-3 py-2 shadow-2xl">
         <div className="max-w-md mx-auto grid grid-cols-4 gap-1">
           {[
-            { id: 'home', label: 'Game', icon: Home },
-            { id: 'activity', label: 'Activity', icon: Trophy },
-            { id: 'promotion', label: 'Promotion', icon: Gift },
-            { id: 'account', label: 'Account', icon: User },
+            { id: 'home', label: 'Match Arena', icon: Home },
+            { id: 'activity', label: 'Rewards', icon: Trophy },
+            { id: 'promotion', label: 'VIP Club', icon: Gift },
+            { id: 'account', label: 'Profile', icon: User },
           ].map((item) => {
             const Icon = item.icon;
             const isActive = activeNavTab === item.id;
@@ -1170,11 +1233,16 @@ export default function App() {
                   sounds.playClick();
                   setActiveNavTab(item.id as typeof activeNavTab);
                 }}
-                className={`flex flex-col items-center justify-center py-1 rounded-xl transition-colors cursor-pointer ${
-                  isActive ? 'text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700 font-medium'
+                className={`flex flex-col items-center justify-center py-1 rounded-xl transition-all cursor-pointer relative ${
+                  isActive
+                    ? 'text-[#00e5ff] font-black drop-shadow-[0_0_8px_rgba(0,229,255,0.5)]'
+                    : 'text-slate-400 hover:text-white font-semibold'
                 }`}
               >
-                <Icon className={`w-5 h-5 mb-0.5 ${isActive ? 'text-stone-900 scale-105' : ''}`} />
+                {isActive && (
+                  <span className="absolute -top-1 w-6 h-1 rounded-full bg-[#00e5ff] shadow-[0_0_8px_rgba(0,229,255,0.8)]" />
+                )}
+                <Icon className={`w-5 h-5 mb-0.5 ${isActive ? 'stroke-[2.5]' : ''}`} />
                 <span className="text-[10px] tracking-tight">{item.label}</span>
               </button>
             );
