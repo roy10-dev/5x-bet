@@ -257,61 +257,53 @@ export interface UserWalletData {
 }
 
 export async function fetchUserWalletAndProfile(userId: string): Promise<UserWalletData | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
+  const safeUserId = userId || 'usr_guest_demo';
 
+  // 1. Authoritative Server Wallet Endpoint (always succeeds with at least 100 INR)
   try {
-    // 1. Fetch or initialize wallet
-    let { data: wallet, error: walletError } = await supabase
-      .from('wallets')
-      .select('balance_inr, locked_inr')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (walletError || !wallet) {
-      // Initialize fresh wallet with 100 INR starting credit
-      const { data: newWallet } = await supabase
-        .from('wallets')
-        .insert({
-          user_id: userId,
-          balance_inr: 100.00,
-          locked_inr: 0.00,
-          currency: 'INR',
-        })
-        .select()
-        .single();
-
-      if (newWallet) {
-        wallet = newWallet;
-        // Seed welcome bonus transaction
-        await supabase.from('wallet_transactions').insert({
-          user_id: userId,
-          type: 'bonus',
-          amount: 100.00,
-          balance_before: 0.00,
-          balance_after: 100.00,
-          reference_id: `WELCOME_${userId.slice(0, 8)}`,
-          details: 'Welcome Signup Credit (₹100)',
-        });
+    const res = await fetch(`/api/wallet/${encodeURIComponent(safeUserId)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success && data.wallet) {
+        return {
+          balance: Number(data.wallet.balance),
+          locked: Number(data.wallet.locked || 0),
+          totalVolume: Number(data.wallet.totalVolume || 0),
+          vipLevel: Number(data.wallet.vipLevel || 1),
+        };
       }
     }
-
-    // 2. Fetch profile turnover & VIP tier
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('total_bet_volume, vip_level')
-      .eq('id', userId)
-      .maybeSingle();
-
-    const balance = wallet ? Number(wallet.balance_inr) : 100.00;
-    const locked = wallet ? Number(wallet.locked_inr) : 0.00;
-    const totalVolume = profile ? Number(profile.total_bet_volume) : 0.00;
-    const vipLevel = profile ? Number(profile.vip_level) : 1;
-
-    return { balance, locked, totalVolume, vipLevel };
-  } catch (err) {
-    console.warn('Failed to fetch user wallet from Supabase:', err);
-    return null;
+  } catch (serverErr) {
+    console.warn('[Wallet Client] Server wallet fetch fallback to local/database:', serverErr);
   }
+
+  // 2. Direct Supabase fallback
+  if (isSupabaseConfigured && supabase) {
+    try {
+      let { data: wallet } = await supabase
+        .from('wallets')
+        .select('balance_inr, locked_inr')
+        .eq('user_id', safeUserId)
+        .maybeSingle();
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('total_bet_volume, vip_level')
+        .eq('id', safeUserId)
+        .maybeSingle();
+
+      const balance = wallet ? Number(wallet.balance_inr) : 100.00;
+      const locked = wallet ? Number(wallet.locked_inr) : 0.00;
+      const totalVolume = profile ? Number(profile.total_bet_volume) : 0.00;
+      const vipLevel = profile ? Number(profile.vip_level) : 1;
+
+      return { balance, locked, totalVolume, vipLevel };
+    } catch (err) {
+      console.warn('Failed to fetch user wallet from Supabase directly:', err);
+    }
+  }
+
+  return { balance: 100.00, locked: 0, totalVolume: 0, vipLevel: 1 };
 }
 
 export async function recordBetInSupabase(params: {
@@ -459,27 +451,50 @@ export async function recordDepositInSupabase(params: {
   method: string;
   currentBalance: number;
 }): Promise<number> {
-  const newBalance = params.currentBalance + params.amount;
-  if (!isSupabaseConfigured || !supabase) return newBalance;
+  let newBalance = params.currentBalance + params.amount;
 
+  // 1. Authoritative Server Wallet Sync
   try {
-    await supabase
-      .from('wallets')
-      .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
-      .eq('user_id', params.userId);
-
-    await supabase.from('wallet_transactions').insert({
-      user_id: params.userId,
-      type: 'deposit',
-      amount: params.amount,
-      balance_before: params.currentBalance,
-      balance_after: newBalance,
-      reference_id: `DEP_${Date.now()}`,
-      gateway: params.method.toLowerCase(),
-      details: `Deposit via ${params.method}`,
+    const res = await fetch('/api/wallet/deposit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: params.userId,
+        amount: params.amount,
+        method: params.method,
+      }),
     });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success && data.newBalance !== undefined) {
+        newBalance = data.newBalance;
+      }
+    }
   } catch (err) {
-    console.warn('Error recording deposit to Supabase:', err);
+    console.warn('[Deposit Sync Warning]', err);
+  }
+
+  // 2. Supabase direct write if configured
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase
+        .from('wallets')
+        .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
+        .eq('user_id', params.userId);
+
+      await supabase.from('wallet_transactions').insert({
+        user_id: params.userId,
+        type: 'deposit',
+        amount: params.amount,
+        balance_before: params.currentBalance,
+        balance_after: newBalance,
+        reference_id: `DEP_${Date.now()}`,
+        gateway: params.method.toLowerCase(),
+        details: `Deposit via ${params.method}`,
+      });
+    } catch (err) {
+      console.warn('Error recording deposit to Supabase directly:', err);
+    }
   }
 
   return newBalance;
@@ -492,70 +507,117 @@ export async function recordWithdrawalInSupabase(params: {
   payoutTarget: string;
   currentBalance: number;
 }): Promise<number> {
-  const newBalance = Math.max(0, params.currentBalance - params.amount);
-  if (!isSupabaseConfigured || !supabase) return newBalance;
+  let newBalance = Math.max(0, params.currentBalance - params.amount);
 
+  // 1. Authoritative Server Wallet Sync
   try {
-    // 1. Insert withdrawal record
-    const { data: wRow } = await supabase
-      .from('withdrawals')
-      .insert({
-        user_id: params.userId,
+    const res = await fetch('/api/wallet/withdraw', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: params.userId,
         amount: params.amount,
-        payout_mode: params.payoutMode,
-        payout_target: params.payoutTarget,
-        status: 'pending',
-      })
-      .select('id')
-      .single();
-
-    // 2. Deduct from wallet
-    await supabase
-      .from('wallets')
-      .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
-      .eq('user_id', params.userId);
-
-    // 3. Ledger record
-    await supabase.from('wallet_transactions').insert({
-      user_id: params.userId,
-      type: 'withdrawal',
-      amount: params.amount,
-      balance_before: params.currentBalance,
-      balance_after: newBalance,
-      reference_id: wRow?.id || `WTH_${Date.now()}`,
-      details: `Withdrawal via ${params.payoutMode} to ${params.payoutTarget}`,
+        payoutMode: params.payoutMode,
+        payoutTarget: params.payoutTarget,
+      }),
     });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success && data.newBalance !== undefined) {
+        newBalance = data.newBalance;
+      }
+    }
   } catch (err) {
-    console.warn('Error recording withdrawal to Supabase:', err);
+    console.warn('[Withdrawal Sync Warning]', err);
+  }
+
+  // 2. Supabase direct write if configured
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data: wRow } = await supabase
+        .from('withdrawals')
+        .insert({
+          user_id: params.userId,
+          amount: params.amount,
+          payout_mode: params.payoutMode,
+          payout_target: params.payoutTarget,
+          status: 'pending',
+        })
+        .select('id')
+        .single();
+
+      await supabase
+        .from('wallets')
+        .update({ balance_inr: newBalance, updated_at: new Date().toISOString() })
+        .eq('user_id', params.userId);
+
+      await supabase.from('wallet_transactions').insert({
+        user_id: params.userId,
+        type: 'withdrawal',
+        amount: params.amount,
+        balance_before: params.currentBalance,
+        balance_after: newBalance,
+        reference_id: wRow?.id || `WTH_${Date.now()}`,
+        details: `Withdrawal via ${params.payoutMode} to ${params.payoutTarget}`,
+      });
+    } catch (err) {
+      console.warn('Error recording withdrawal to Supabase directly:', err);
+    }
   }
 
   return newBalance;
 }
 
 export async function fetchUserTransactionsFromSupabase(userId: string): Promise<any[]> {
-  if (!isSupabaseConfigured || !supabase) return [];
+  const safeUserId = userId || 'usr_guest_demo';
 
+  // 1. Fetch from server authoritative endpoint
   try {
-    const { data, error } = await supabase
-      .from('wallet_transactions')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(30);
-
-    if (error || !data) return [];
-    return data.map((tx) => ({
-      id: tx.id,
-      type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
-      amount: Number(tx.amount),
-      balanceAfter: Number(tx.balance_after),
-      method: tx.gateway || 'UPI',
-      details: tx.details || 'Wallet activity',
-      timestamp: new Date(tx.created_at).getTime(),
-    }));
-  } catch {
-    return [];
+    const res = await fetch(`/api/wallet/${encodeURIComponent(safeUserId)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success && Array.isArray(data.transactions) && data.transactions.length > 0) {
+        return data.transactions.map((tx: any) => ({
+          id: tx.id,
+          type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
+          amount: Number(tx.amount),
+          balanceAfter: Number(tx.balance_after),
+          method: tx.gateway || 'UPI',
+          details: tx.details || 'Wallet activity',
+          timestamp: new Date(tx.created_at || Date.now()).getTime(),
+        }));
+      }
+    }
+  } catch (err) {
+    console.warn('[Transaction Sync Warning]', err);
   }
+
+  // 2. Direct Supabase query fallback
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('wallet_transactions')
+        .select('*')
+        .eq('user_id', safeUserId)
+        .order('created_at', { ascending: false })
+        .limit(30);
+
+      if (error || !data) return [];
+      return data.map((tx) => ({
+        id: tx.id,
+        type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
+        amount: Number(tx.amount),
+        balanceAfter: Number(tx.balance_after),
+        method: tx.gateway || 'UPI',
+        details: tx.details || 'Wallet activity',
+        timestamp: new Date(tx.created_at).getTime(),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  return [];
 }
 
 export async function recordRoundInSupabase(params: {

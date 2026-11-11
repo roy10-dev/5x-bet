@@ -149,14 +149,14 @@ export default function App() {
   useEffect(() => {
     getActiveUser().then((initialUser) => {
       setUser(initialUser);
-      if (initialUser && !initialUser.isDemo) {
+      if (initialUser) {
         syncUserWithDatabase(initialUser.id);
       }
     });
 
     const unsubscribe = subscribeToAuthChanges((updatedUser) => {
       setUser(updatedUser);
-      if (updatedUser && !updatedUser.isDemo) {
+      if (updatedUser) {
         syncUserWithDatabase(updatedUser.id);
       }
     });
@@ -268,8 +268,8 @@ export default function App() {
             }
           }
 
-          // Automatically sync user wallet balance & settled bets from Supabase
-          if (user && !user.isDemo) {
+          // Automatically sync user wallet balance & settled bets from database/server
+          if (user) {
             syncUserWithDatabase(user.id);
           }
         }
@@ -475,6 +475,8 @@ export default function App() {
       return;
     }
 
+    let updatedBalance = Math.max(0, balance - totalAmount);
+
     try {
       const serverRes = await placeBetOnServer({
         userId: user.id,
@@ -486,15 +488,20 @@ export default function App() {
         multiplier,
       });
 
-      if (serverRes && !serverRes.success && serverRes.error) {
-        alert(serverRes.error);
-        return;
+      if (serverRes) {
+        if (!serverRes.success && serverRes.error) {
+          alert(serverRes.error);
+          return;
+        }
+        if (typeof serverRes.newBalance === 'number') {
+          updatedBalance = serverRes.newBalance;
+        }
       }
     } catch {
-      // Graceful local fallback if server API is unavailable
+      // Graceful fallback to local balance if server API call fails
     }
 
-    const newBal = Math.max(0, balance - totalAmount);
+    const newBal = updatedBalance;
     setBalance(newBal);
     saveWalletBalance(newBal);
 
@@ -544,8 +551,23 @@ export default function App() {
   };
 
   // Deposit Success
-  const handleDepositSuccess = (amount: number, method: string) => {
-    const newBal = balance + amount;
+  const handleDepositSuccess = async (amount: number, method: string) => {
+    let newBal = balance + amount;
+    if (user) {
+      try {
+        const syncedBal = await recordDepositInSupabase({
+          userId: user.id,
+          amount,
+          method,
+          currentBalance: balance,
+        });
+        if (typeof syncedBal === 'number') {
+          newBal = syncedBal;
+        }
+      } catch {
+        // Fallback to local
+      }
+    }
     setBalance(newBal);
     saveWalletBalance(newBal);
 
@@ -560,20 +582,27 @@ export default function App() {
     const newTxList = [tx, ...transactions];
     setTransactions(newTxList);
     saveTransactions(newTxList);
-
-    if (user && !user.isDemo) {
-      recordDepositInSupabase({
-        userId: user.id,
-        amount,
-        method,
-        currentBalance: balance,
-      });
-    }
   };
 
   // Withdraw Success
-  const handleWithdrawSuccess = (amount: number, details: string) => {
-    const newBal = balance - amount;
+  const handleWithdrawSuccess = async (amount: number, details: string) => {
+    let newBal = Math.max(0, balance - amount);
+    if (user) {
+      try {
+        const syncedBal = await recordWithdrawalInSupabase({
+          userId: user.id,
+          amount,
+          payoutMode: details.includes('UPI') ? 'UPI' : 'IMPS',
+          payoutTarget: details,
+          currentBalance: balance,
+        });
+        if (typeof syncedBal === 'number') {
+          newBal = syncedBal;
+        }
+      } catch {
+        // Fallback to local
+      }
+    }
     setBalance(newBal);
     saveWalletBalance(newBal);
 
@@ -588,16 +617,6 @@ export default function App() {
     const newTxList = [tx, ...transactions];
     setTransactions(newTxList);
     saveTransactions(newTxList);
-
-    if (user && !user.isDemo) {
-      recordWithdrawalInSupabase({
-        userId: user.id,
-        amount,
-        payoutMode: 'UPI',
-        payoutTarget: details,
-        currentBalance: balance,
-      });
-    }
   };
 
   const vipProgress = calculateVipProgress(totalBetVolume);
@@ -1212,6 +1231,7 @@ export default function App() {
         onAuthSuccess={(authenticatedUser) => {
           setUser(authenticatedUser);
           setAuthNoticeMessage('');
+          syncUserWithDatabase(authenticatedUser.id);
         }}
       />
     </div>
