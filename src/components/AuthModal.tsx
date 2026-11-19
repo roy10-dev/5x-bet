@@ -15,6 +15,8 @@ import {
   loginWithGoogle,
   signInWithEmailPassword,
   signUpWithEmailPassword,
+  resendSignupConfirmation,
+  sendPasswordResetEmail,
   AppUserProfile,
 } from '../lib/supabase';
 import { sounds } from '../utils/audio';
@@ -45,12 +47,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
 
   React.useEffect(() => {
     if (isOpen) {
       if (initialTab) setActiveTab(initialTab);
       setErrorMessage('');
       setSuccessNotice('');
+      setNeedsConfirmation(false);
     }
   }, [isOpen, initialTab]);
 
@@ -59,6 +63,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const resetFormState = () => {
     setErrorMessage('');
     setSuccessNotice('');
+    setNeedsConfirmation(false);
   };
 
   const handleTabChange = (tab: 'signin' | 'signup') => {
@@ -132,6 +137,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             setSuccessNotice(res.message || 'Account created successfully!');
             setTimeout(() => onClose(), 600);
           } else {
+            if (res.needsConfirmation) setNeedsConfirmation(true);
             setSuccessNotice(res.message || 'Verification link sent to your email.');
           }
         } else {
@@ -144,11 +150,60 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           onAuthSuccess(res.user);
           onClose();
         } else {
+          if (res.needsConfirmation) setNeedsConfirmation(true);
           setErrorMessage(res.error || 'Invalid email or password.');
         }
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Network error. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMessage('Enter your registered email address first.');
+      return;
+    }
+    setLoading(true);
+    setErrorMessage('');
+    setSuccessNotice('');
+    sounds.playClick();
+    try {
+      const res = await resendSignupConfirmation(cleanEmail);
+      if (res.success) {
+        setSuccessNotice(res.message || 'Confirmation email resent.');
+      } else {
+        setErrorMessage(res.error || 'Failed to resend confirmation email.');
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Unable to resend confirmation email.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      setErrorMessage('Enter your email address above first so we can send a reset link.');
+      return;
+    }
+    setLoading(true);
+    setErrorMessage('');
+    setSuccessNotice('');
+    sounds.playClick();
+    try {
+      const res = await sendPasswordResetEmail(cleanEmail);
+      if (res.success) {
+        setSuccessNotice(res.message || 'Password reset link sent to your email.');
+      } else {
+        setErrorMessage(res.error || 'Unable to send password reset email.');
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Unable to send password reset email.');
     } finally {
       setLoading(false);
     }
@@ -266,16 +321,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Feedback Alerts */}
           {errorMessage && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-500/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2 leading-relaxed">
-              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/80 border border-rose-300 dark:border-rose-500/50 text-rose-700 dark:text-rose-300 text-xs flex flex-col gap-2 leading-relaxed">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+              {needsConfirmation && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={loading}
+                  className="self-start ml-6 text-[11px] font-bold text-[#0066cc] dark:text-[#23a8ff] underline hover:opacity-80 cursor-pointer disabled:opacity-50"
+                >
+                  Resend confirmation email
+                </button>
+              )}
             </div>
           )}
 
           {successNotice && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/50 text-emerald-700 dark:text-emerald-300 text-xs flex items-start gap-2 leading-relaxed">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-              <span>{successNotice}</span>
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/50 text-emerald-700 dark:text-emerald-300 text-xs flex flex-col gap-2 leading-relaxed">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                <span>{successNotice}</span>
+              </div>
+              {needsConfirmation && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={loading}
+                  className="self-start ml-6 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 underline hover:opacity-80 cursor-pointer disabled:opacity-50"
+                >
+                  Didn&apos;t get the email? Resend confirmation link
+                </button>
+              )}
             </div>
           )}
 
@@ -303,11 +382,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {activeTab === 'signin' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      sounds.playClick();
-                      setSuccessNotice('Password reset link will be sent to your email.');
-                    }}
-                    className="text-[11px] text-[#0066cc] dark:text-[#23a8ff] hover:underline cursor-pointer font-medium"
+                    onClick={handleForgotPassword}
+                    disabled={loading}
+                    className="text-[11px] text-[#0066cc] dark:text-[#23a8ff] hover:underline cursor-pointer font-medium disabled:opacity-50"
                   >
                     Forgot password?
                   </button>

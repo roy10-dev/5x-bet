@@ -204,91 +204,146 @@ export async function loginWithGoogle(): Promise<{ success: boolean; url?: strin
 export async function signInWithEmailPassword(
   email: string,
   password: string
-): Promise<{ success: boolean; user?: AppUserProfile; error?: string }> {
+): Promise<{ success: boolean; user?: AppUserProfile; needsConfirmation?: boolean; error?: string }> {
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      if (error.message.toLowerCase().includes('email not confirmed')) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes('email not confirmed')) {
         return {
           success: false,
-          error: 'Email address not yet confirmed. Please verify your email inbox.',
+          needsConfirmation: true,
+          error: 'Email address not yet confirmed. Check your inbox or resend the verification link below.',
+        };
+      }
+      if (msg.includes('invalid login credentials')) {
+        return {
+          success: false,
+          error: 'Invalid email or password. If you just registered, make sure your email is confirmed first.',
         };
       }
       return { success: false, error: error.message };
     }
     if (data.user) {
+      void ensureUserProvisioned(data.user);
       const user = formatSupabaseUser(data.user);
       localStorage.setItem('wingo_active_user', JSON.stringify(user));
       return { success: true, user };
     }
   }
 
-  // Offline / Guest fallback
-  const mockUser: AppUserProfile = {
-    id: `usr_email_${Date.now()}`,
-    email: email.trim(),
-    name: email.split('@')[0],
-    uid: String(Math.floor(1000000 + Math.random() * 9000000)),
-    vipLevel: 1,
-    isDemo: true,
+  return {
+    success: false,
+    error: 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.',
   };
-  localStorage.setItem('wingo_active_user', JSON.stringify(mockUser));
-  return { success: true, user: mockUser };
 }
 
 export async function signUpWithEmailPassword(
   email: string,
   password: string
-): Promise<{ success: boolean; user?: AppUserProfile; message?: string; error?: string }> {
+): Promise<{ success: boolean; user?: AppUserProfile; needsConfirmation?: boolean; message?: string; error?: string }> {
   if (isSupabaseConfigured && supabase) {
     const cleanUid = String(Math.floor(1000000 + Math.random() * 9000000));
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/`,
         data: {
           custom_uid: cleanUid,
           vip_level: 1,
         },
       },
     });
-    if (error) return { success: false, error: error.message };
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes('rate limit') || (error as any).code === 'over_email_send_rate_limit' || (error as any).status === 429) {
+        return {
+          success: false,
+          error: 'Supabase email rate limit reached (2 emails/hr on default SMTP). Turn OFF "Confirm email" in Supabase Dashboard → Authentication → Providers → Email, or wait and retry.',
+        };
+      }
+      if (msg.includes('already registered')) {
+        return {
+          success: false,
+          error: 'An account with this email already exists. Please switch to Log In.',
+        };
+      }
+      return { success: false, error: error.message };
+    }
     if (data.user) {
+      // Supabase returns an empty identities array when email already exists and confirmation is enabled
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return {
+          success: false,
+          error: 'An account with this email already exists. Please switch to Log In.',
+        };
+      }
       if (!data.session) {
         return {
           success: true,
-          message: 'Account created! Please check your email to confirm registration, or sign in.',
+          needsConfirmation: true,
+          message: 'Account created! Please check your email inbox and click the confirmation link to activate your account.',
         };
       }
+      await ensureUserProvisioned(data.user);
       const user = formatSupabaseUser(data.user);
       localStorage.setItem('wingo_active_user', JSON.stringify(user));
-
-      // Provision wallet row with 100 INR if trigger did not already do it
-      try {
-        await supabase.from('wallets').upsert({
-          user_id: data.user.id,
-          balance_inr: 100.00,
-          locked_inr: 0.00,
-          currency: 'INR',
-        }, { onConflict: 'user_id' });
-      } catch {
-        // trigger may have handled it
-      }
 
       return { success: true, user, message: 'Welcome to 5XBET!' };
     }
   }
 
-  const mockUser: AppUserProfile = {
-    id: `usr_email_${Date.now()}`,
-    email: email.trim(),
-    name: email.split('@')[0],
-    uid: String(Math.floor(1000000 + Math.random() * 9000000)),
-    vipLevel: 1,
-    isDemo: true,
+  return {
+    success: false,
+    error: 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.',
   };
-  localStorage.setItem('wingo_active_user', JSON.stringify(mockUser));
-  return { success: true, user: mockUser, message: 'Account created successfully!' };
+}
+
+export async function resendSignupConfirmation(
+  email: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { success: false, error: 'Supabase is not configured.' };
+  }
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: {
+      emailRedirectTo: `${window.location.origin}/`,
+    },
+  });
+  if (error) {
+    if (error.message.toLowerCase().includes('rate limit') || (error as any).status === 429) {
+      return {
+        success: false,
+        error: 'Supabase email rate limit reached (2 emails/hr on default SMTP). Disable "Confirm email" in Supabase Auth settings for instant testing.',
+      };
+    }
+    return { success: false, error: error.message };
+  }
+  return { success: true, message: 'Confirmation email resent! Please check your inbox and spam folder.' };
+}
+
+export async function sendPasswordResetEmail(
+  email: string
+): Promise<{ success: boolean; message?: string; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { success: false, error: 'Supabase is not configured.' };
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/`,
+  });
+  if (error) {
+    if (error.message.toLowerCase().includes('rate limit') || (error as any).status === 429) {
+      return {
+        success: false,
+        error: 'Supabase email rate limit reached. Please wait a bit before requesting another reset email.',
+      };
+    }
+    return { success: false, error: error.message };
+  }
+  return { success: true, message: 'Password reset link sent! Check your email inbox.' };
 }
 
 export async function logoutUser(): Promise<void> {
