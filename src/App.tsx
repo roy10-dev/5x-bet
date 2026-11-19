@@ -79,6 +79,7 @@ import {
   fetchUserBetsFromSupabase,
   fetchAuthoritativeGameState,
   placeBetOnServer,
+  consumeOAuthErrorFromUrl,
 } from './lib/supabase';
 
 export default function App() {
@@ -151,6 +152,13 @@ export default function App() {
   };
 
   useEffect(() => {
+    const oauthErr = consumeOAuthErrorFromUrl();
+    if (oauthErr) {
+      setAuthNoticeMessage(`Google Sign-In failed: ${oauthErr}`);
+      setAuthModalTab('signin');
+      setIsAuthOpen(true);
+    }
+
     getActiveUser().then((initialUser) => {
       setUser(initialUser);
       if (initialUser) {

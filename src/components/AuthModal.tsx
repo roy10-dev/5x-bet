@@ -74,18 +74,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await loginWithGoogle();
       if (res.success) {
-        if (!res.url) {
+        if (res.user) {
           sounds.playWin();
+          onAuthSuccess(res.user);
           onClose();
+          return;
+        }
+        if (res.url) {
+          // Browser is redirecting to Google OAuth
+          return;
         }
       } else {
         setErrorMessage(res.error || 'Failed to initialize Google Sign-In.');
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Unable to connect to Google service.');
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

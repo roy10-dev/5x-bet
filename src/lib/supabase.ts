@@ -1,8 +1,18 @@
 import { createClient, SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
 
 // Environment variables for client-side Supabase (supports both new publishable keys and legacy anon keys)
-export const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || import.meta.env.SUPABASE_URL) as string | undefined;
-export const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined;
+// Falls back to the configured project public credentials if .env is not yet created locally.
+export const supabaseUrl = (
+  import.meta.env.VITE_SUPABASE_URL ||
+  import.meta.env.SUPABASE_URL ||
+  'https://fvxfzajtisnuzwnuwfki.supabase.co'
+) as string;
+
+export const supabaseAnonKey = (
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  'sb_publishable_ECjl8dG0bI9QgyVLLJoICg_Dxs6qmLe'
+) as string;
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -13,7 +23,7 @@ export const isSupabaseConfigured = Boolean(
 );
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl!, supabaseAnonKey!, {
+  ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -46,12 +56,51 @@ function formatSupabaseUser(user: SupabaseUser): AppUserProfile {
   return {
     id: user.id,
     email: user.email,
-    name: user.user_metadata?.full_name || (user.email ? user.email.split('@')[0] : `MEMBER_${user.id.slice(0, 6)}`),
-    avatar: user.user_metadata?.avatar_url,
+    name: user.user_metadata?.full_name || user.user_metadata?.name || (user.email ? user.email.split('@')[0] : `MEMBER_${user.id.slice(0, 6)}`),
+    avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture,
     uid: user.user_metadata?.custom_uid || user.id.replace(/\D/g, '').slice(0, 7) || '4728097',
     vipLevel: user.user_metadata?.vip_level || 1,
     isDemo: false,
   };
+}
+
+async function ensureUserProvisioned(user: SupabaseUser): Promise<void> {
+  if (!supabase) return;
+  try {
+    const profile = formatSupabaseUser(user);
+    await supabase.from('profiles').upsert({
+      id: user.id,
+      uid: profile.uid,
+      full_name: profile.name,
+      avatar_url: profile.avatar || null,
+    }, { onConflict: 'id', ignoreDuplicates: true });
+
+    await supabase.from('wallets').upsert({
+      user_id: user.id,
+      balance_inr: 100.00,
+      locked_inr: 0.00,
+      currency: 'INR',
+    }, { onConflict: 'user_id', ignoreDuplicates: true });
+  } catch {
+    // Database trigger or server wallet manager may handle provisioning
+  }
+}
+
+export function consumeOAuthErrorFromUrl(): string | null {
+  try {
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+    const hashParams = new URLSearchParams(hashStr);
+    const err = searchParams.get('error_description') || searchParams.get('error') || hashParams.get('error_description') || hashParams.get('error');
+    if (err) {
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, cleanUrl);
+      return decodeURIComponent(err.replace(/\+/g, ' '));
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+  return null;
 }
 
 /**
@@ -60,9 +109,18 @@ function formatSupabaseUser(user: SupabaseUser): AppUserProfile {
 export async function getActiveUser(): Promise<AppUserProfile | null> {
   if (isSupabaseConfigured && supabase) {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const profile = formatSupabaseUser(session.user);
+        localStorage.setItem('wingo_active_user', JSON.stringify(profile));
+        return profile;
+      }
+
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        return formatSupabaseUser(user);
+        const profile = formatSupabaseUser(user);
+        localStorage.setItem('wingo_active_user', JSON.stringify(profile));
+        return profile;
       }
     } catch (e) {
       console.warn('Supabase auth retrieval failed:', e);
@@ -83,11 +141,17 @@ export async function getActiveUser(): Promise<AppUserProfile | null> {
 
 export function subscribeToAuthChanges(callback: (user: AppUserProfile | null) => void): () => void {
   if (isSupabaseConfigured && supabase) {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
+        if (event === 'SIGNED_IN') {
+          void ensureUserProvisioned(session.user);
+        }
         const profile = formatSupabaseUser(session.user);
         localStorage.setItem('wingo_active_user', JSON.stringify(profile));
         callback(profile);
+      } else if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('wingo_active_user');
+        callback(null);
       } else {
         const stored = localStorage.getItem('wingo_active_user');
         callback(stored ? JSON.parse(stored) : null);
@@ -98,21 +162,24 @@ export function subscribeToAuthChanges(callback: (user: AppUserProfile | null) =
   return () => {};
 }
 
-export async function loginWithGoogle(): Promise<{ success: boolean; url?: string; error?: string }> {
+export async function loginWithGoogle(): Promise<{ success: boolean; url?: string; user?: AppUserProfile; error?: string }> {
   if (isSupabaseConfigured && supabase) {
     const isIframe = window.self !== window.top;
-    const redirectTo = window.location.origin;
+    const redirectTo = `${window.location.origin}/`;
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo,
         skipBrowserRedirect: isIframe,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     });
 
     if (error) return { success: false, error: error.message };
-    
+
     if (data?.url) {
       if (isIframe) {
         try {
@@ -125,20 +192,13 @@ export async function loginWithGoogle(): Promise<{ success: boolean; url?: strin
       }
       return { success: true, url: data.url };
     }
-    return { success: true };
+    return { success: false, error: 'Google OAuth did not return a redirect URL.' };
   }
 
-  // Demo fallback
-  const mockUser: AppUserProfile = {
-    id: `usr_google_${Date.now()}`,
-    email: 'player.google@gmail.com',
-    name: 'Google Member',
-    uid: String(Math.floor(1000000 + Math.random() * 9000000)),
-    vipLevel: 1,
-    isDemo: true,
+  return {
+    success: false,
+    error: 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to your .env file.',
   };
-  localStorage.setItem('wingo_active_user', JSON.stringify(mockUser));
-  return { success: true };
 }
 
 export async function signInWithEmailPassword(
