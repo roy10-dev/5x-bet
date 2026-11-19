@@ -275,6 +275,20 @@ export default function App() {
 
             const lastOutcome = state.recentResults[0];
             if (lastOutcome && lastOutcome.roundId === prevRoundId) {
+              const settledForRound = roundStateRef.current.userBets.map((ub) => {
+                if (ub.roundId !== lastOutcome.roundId || ub.status !== 'pending') return ub;
+                const isWin = checkBetWin(ub.category, ub.target, lastOutcome.winningNumber);
+                const payout = isWin ? (ub.amount * 0.98) * (ub.multiplier || 2) : 0;
+                return {
+                  ...ub,
+                  status: (isWin ? 'won' : 'lost') as 'won' | 'lost',
+                  won: isWin,
+                  payoutAmount: payout,
+                };
+              });
+              setUserBets(settledForRound);
+              saveUserBets(settledForRound);
+
               setLatestRoundResult(lastOutcome);
               setIsResultOpen(true);
             }
@@ -534,6 +548,11 @@ export default function App() {
     };
 
     setCurrentRoundUserBets((prev) => [newRecord, ...prev]);
+    setUserBets((prev) => {
+      const updated = [newRecord, ...prev];
+      saveUserBets(updated);
+      return updated;
+    });
 
     const tx: WalletTransaction = {
       id: `tx_${Date.now()}`,
