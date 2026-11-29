@@ -38,6 +38,9 @@ app.use(
 
 // Supabase Admin client
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://fvxfzajtisnuzwnuwfki.supabase.co';
+const hasSupabaseServiceKey = Boolean(
+  process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+);
 const supabaseKey =
   process.env.SUPABASE_SECRET_KEY ||
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -717,9 +720,58 @@ app.get('/api/health', (_req: Request, res: Response) => {
     environment: process.env.NODE_ENV || 'development',
     serverEngine: 'authoritative_active',
     supabaseConnected: Boolean(supabaseAdmin),
+    supabaseServiceAuthEnabled: hasSupabaseServiceKey,
     razorpayConfigured: Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET),
     timestamp: new Date().toISOString(),
   });
+});
+
+// 1B. Optional Admin-Assisted Instant Registration (when SUPABASE_SECRET_KEY is configured in .env)
+app.post('/api/auth/register', async (req: Request, res: Response) => {
+  if (!hasSupabaseServiceKey) {
+    return res.status(501).json({
+      configured: false,
+      error: 'SUPABASE_SECRET_KEY is not configured on the server.',
+    });
+  }
+
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const customUid =
+      typeof req.body?.customUid === 'string' && req.body.customUid.trim()
+        ? req.body.customUid.trim()
+        : String(Math.floor(1000000 + Math.random() * 9000000));
+
+    if (!email || !email.includes('@') || password.length < 6) {
+      return res.status(400).json({ error: 'Valid email and 6+ character password required.' });
+    }
+
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        custom_uid: customUid,
+        vip_level: 1,
+      },
+    });
+
+    if (error) {
+      return res.status(400).json({ error: error.message });
+    }
+
+    if (data?.user?.id) {
+      await walletManager.getOrCreateWallet(data.user.id);
+    }
+
+    return res.json({
+      success: true,
+      userId: data?.user?.id,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Server registration failed.' });
+  }
 });
 
 // 2. Authoritative Live Game State Endpoint (Polled by Client)

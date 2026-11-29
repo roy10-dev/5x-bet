@@ -293,14 +293,71 @@ export async function signInWithEmailPassword(
   };
 }
 
+async function tryAdminAssistedSignup(
+  email: string,
+  password: string,
+  customUid: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, customUid }),
+    });
+    if (res.status === 501) return { ok: false };
+    const payload = await res.json();
+    if (!res.ok) return { ok: false, error: payload?.error };
+    return { ok: Boolean(payload?.success) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function isEmailAutoConfirmEnabled(): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+      headers: { apikey: supabaseAnonKey },
+    });
+    if (!res.ok) return null;
+    const settings = await res.json();
+    return typeof settings?.mailer_autoconfirm === 'boolean' ? settings.mailer_autoconfirm : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function signUpWithEmailPassword(
   email: string,
   password: string
 ): Promise<{ success: boolean; user?: AppUserProfile; needsConfirmation?: boolean; message?: string; error?: string }> {
   if (isSupabaseConfigured && supabase) {
+    const cleanEmail = email.trim();
     const cleanUid = String(Math.floor(1000000 + Math.random() * 9000000));
+
+    // 1. Prefer server-side admin registration when SUPABASE_SECRET_KEY is configured on backend
+    //    so signups confirm immediately without hitting Supabase's 2 emails/hr default SMTP limit.
+    const adminAttempt = await tryAdminAssistedSignup(cleanEmail, password, cleanUid);
+    if (adminAttempt.ok) {
+      const signInRes = await signInWithEmailPassword(cleanEmail, password);
+      if (signInRes.success && signInRes.user) {
+        return { success: true, user: signInRes.user, message: 'Welcome to 5XBET!' };
+      }
+      if (signInRes.error) {
+        return { success: false, error: signInRes.error };
+      }
+    } else if (adminAttempt.error) {
+      const errLower = adminAttempt.error.toLowerCase();
+      if (errLower.includes('already') || errLower.includes('exists') || errLower.includes('registered')) {
+        return {
+          success: false,
+          error: 'An account with this email already exists. Please switch to Log In.',
+        };
+      }
+    }
+
+    // 2. Fallback to standard client-side Supabase signup when no service key is configured
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: cleanEmail,
       password,
       options: {
         emailRedirectTo: buildAppRedirectUrl(window.location.origin),
@@ -313,9 +370,18 @@ export async function signUpWithEmailPassword(
     if (error) {
       const msg = error.message.toLowerCase();
       if (msg.includes('rate limit') || (error as any).code === 'over_email_send_rate_limit' || (error as any).status === 429) {
+        const autoConfirm = await isEmailAutoConfirmEnabled();
+        if (autoConfirm === false) {
+          return {
+            success: false,
+            error:
+              'Supabase still has "Confirm email" ON (remember to click Save at the bottom of Authentication → Sign In / Providers → Email) and hit its 2 emails/hr limit. Or sign in with Google below.',
+          };
+        }
         return {
           success: false,
-          error: 'Supabase email rate limit reached (2 emails/hr on default SMTP). Turn OFF "Confirm email" in Supabase Dashboard → Authentication → Providers → Email, or wait and retry.',
+          error:
+            'Supabase hit its 2 emails/hr rate limit from a recent email request. Wait a few minutes, sign in on the Log In tab if your account already exists, or use Continue with Google.',
         };
       }
       if (msg.includes('already registered')) {
