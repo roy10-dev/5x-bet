@@ -80,6 +80,8 @@ import {
   fetchAuthoritativeGameState,
   placeBetOnServer,
   consumeOAuthErrorFromUrl,
+  inspectAuthCallbackInUrl,
+  cleanAuthCallbackUrl,
 } from './lib/supabase';
 
 export default function App() {
@@ -112,8 +114,9 @@ export default function App() {
   // 4. Modals & Auth State
   const [user, setUser] = useState<AppUserProfile | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
-  const [authModalTab, setAuthModalTab] = useState<'signin' | 'signup'>('signin');
+  const [authModalTab, setAuthModalTab] = useState<'signin' | 'signup' | 'recovery'>('signin');
   const [authNoticeMessage, setAuthNoticeMessage] = useState<string>('');
+  const [authSuccessBanner, setAuthSuccessBanner] = useState<string>('');
   const [isDepositOpen, setIsDepositOpen] = useState<boolean>(false);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState<boolean>(false);
   const [isHowToPlayOpen, setIsHowToPlayOpen] = useState<boolean>(false);
@@ -152,9 +155,10 @@ export default function App() {
   };
 
   useEffect(() => {
+    const callbackInfo = inspectAuthCallbackInUrl();
     const oauthErr = consumeOAuthErrorFromUrl();
     if (oauthErr) {
-      setAuthNoticeMessage(`Google Sign-In failed: ${oauthErr}`);
+      setAuthNoticeMessage(`Authentication error: ${oauthErr}`);
       setAuthModalTab('signin');
       setIsAuthOpen(true);
     }
@@ -163,15 +167,33 @@ export default function App() {
       setUser(initialUser);
       if (initialUser) {
         syncUserWithDatabase(initialUser.id);
+        if (callbackInfo.type === 'signup') {
+          setAuthSuccessBanner('Email confirmed! Welcome to 5XBET — your ₹100 wallet is ready.');
+        }
+      }
+      if (callbackInfo.hasTokens || callbackInfo.hasCode) {
+        cleanAuthCallbackUrl();
+      }
+      if (callbackInfo.type === 'recovery' && initialUser) {
+        setAuthModalTab('recovery');
+        setAuthNoticeMessage('Reset link verified. Enter your new password below.');
+        setIsAuthOpen(true);
       }
     });
 
-    const unsubscribe = subscribeToAuthChanges((updatedUser) => {
-      setUser(updatedUser);
-      if (updatedUser) {
-        syncUserWithDatabase(updatedUser.id);
+    const unsubscribe = subscribeToAuthChanges(
+      (updatedUser) => {
+        setUser(updatedUser);
+        if (updatedUser) {
+          syncUserWithDatabase(updatedUser.id);
+        }
+      },
+      () => {
+        setAuthModalTab('recovery');
+        setAuthNoticeMessage('Reset link verified. Enter your new password below.');
+        setIsAuthOpen(true);
       }
-    });
+    );
     return () => unsubscribe();
   }, []);
 
@@ -684,6 +706,21 @@ export default function App() {
 
       {/* 2. Main Content Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-6 pb-24 md:pb-12">
+        {authSuccessBanner && (
+          <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/50 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{authSuccessBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthSuccessBanner('')}
+              className="text-emerald-700 dark:text-emerald-300 hover:underline font-bold cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {/* SCREEN 1: GAME (HOME) */}
         {activeNavTab === 'home' && (
           <div>
@@ -1318,6 +1355,7 @@ export default function App() {
 
       <AuthModal
         isOpen={isAuthOpen}
+        initialTab={authModalTab}
         promptNotice={authNoticeMessage}
         onClose={() => {
           setIsAuthOpen(false);

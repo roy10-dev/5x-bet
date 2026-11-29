@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
+import { buildAppRedirectUrl, parseAuthCallback, ParsedAuthCallback } from './authRedirect';
 
 // Environment variables for client-side Supabase (supports both new publishable keys and legacy anon keys)
 // Falls back to the configured project public credentials if .env is not yet created locally.
@@ -21,6 +22,20 @@ export const isSupabaseConfigured = Boolean(
   !supabaseUrl.includes('placeholder') &&
   !supabaseAnonKey.includes('placeholder')
 );
+
+export const initialAuthCallback: ParsedAuthCallback =
+  typeof window !== 'undefined'
+    ? parseAuthCallback(window.location.search, window.location.hash)
+    : {
+        hasError: false,
+        errorMessage: null,
+        type: null,
+        hasTokens: false,
+        hasCode: false,
+        shouldCleanUrl: false,
+      };
+
+let initialErrorConsumed = false;
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
@@ -86,16 +101,39 @@ async function ensureUserProvisioned(user: SupabaseUser): Promise<void> {
   }
 }
 
+export function inspectAuthCallbackInUrl(): ParsedAuthCallback {
+  try {
+    const live = parseAuthCallback(window.location.search, window.location.hash);
+    if (live.shouldCleanUrl) return live;
+    return initialAuthCallback;
+  } catch {
+    return initialAuthCallback;
+  }
+}
+
+export function cleanAuthCallbackUrl(): void {
+  try {
+    const parsed = parseAuthCallback(window.location.search, window.location.hash);
+    if (parsed.shouldCleanUrl) {
+      window.history.replaceState({}, document.title, window.location.pathname || '/');
+    }
+  } catch {
+    // ignore URL history errors
+  }
+}
+
 export function consumeOAuthErrorFromUrl(): string | null {
   try {
-    const searchParams = new URLSearchParams(window.location.search);
-    const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
-    const hashParams = new URLSearchParams(hashStr);
-    const err = searchParams.get('error_description') || searchParams.get('error') || hashParams.get('error_description') || hashParams.get('error');
-    if (err) {
-      const cleanUrl = window.location.pathname;
-      window.history.replaceState({}, document.title, cleanUrl);
-      return decodeURIComponent(err.replace(/\+/g, ' '));
+    const live = parseAuthCallback(window.location.search, window.location.hash);
+    if (live.hasError && live.errorMessage) {
+      window.history.replaceState({}, document.title, window.location.pathname || '/');
+      initialErrorConsumed = true;
+      return live.errorMessage;
+    }
+    if (!initialErrorConsumed && initialAuthCallback.hasError && initialAuthCallback.errorMessage) {
+      initialErrorConsumed = true;
+      window.history.replaceState({}, document.title, window.location.pathname || '/');
+      return initialAuthCallback.errorMessage;
     }
   } catch {
     // ignore URL parsing errors
@@ -139,9 +177,15 @@ export async function getActiveUser(): Promise<AppUserProfile | null> {
   return null;
 }
 
-export function subscribeToAuthChanges(callback: (user: AppUserProfile | null) => void): () => void {
+export function subscribeToAuthChanges(
+  callback: (user: AppUserProfile | null) => void,
+  onPasswordRecovery?: () => void
+): () => void {
   if (isSupabaseConfigured && supabase) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && onPasswordRecovery) {
+        onPasswordRecovery();
+      }
       if (session?.user) {
         if (event === 'SIGNED_IN') {
           void ensureUserProvisioned(session.user);
@@ -162,10 +206,16 @@ export function subscribeToAuthChanges(callback: (user: AppUserProfile | null) =
   return () => {};
 }
 
-export async function loginWithGoogle(): Promise<{ success: boolean; url?: string; user?: AppUserProfile; error?: string }> {
+export async function loginWithGoogle(): Promise<{
+  success: boolean;
+  url?: string;
+  externalUrl?: string;
+  user?: AppUserProfile;
+  error?: string;
+}> {
   if (isSupabaseConfigured && supabase) {
     const isIframe = window.self !== window.top;
-    const redirectTo = `${window.location.origin}/`;
+    const redirectTo = buildAppRedirectUrl(window.location.origin);
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -185,9 +235,14 @@ export async function loginWithGoogle(): Promise<{ success: boolean; url?: strin
         try {
           if (window.top) {
             window.top.location.href = data.url;
+            return { success: true, url: data.url };
           }
         } catch {
-          window.open(data.url, '_blank');
+          return {
+            success: false,
+            externalUrl: data.url,
+            error: 'Preview frame blocked automatic redirect. Use the button below to open Google Sign-In in a new tab.',
+          };
         }
       }
       return { success: true, url: data.url };
@@ -248,7 +303,7 @@ export async function signUpWithEmailPassword(
       email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/`,
+        emailRedirectTo: buildAppRedirectUrl(window.location.origin),
         data: {
           custom_uid: cleanUid,
           vip_level: 1,
@@ -283,7 +338,7 @@ export async function signUpWithEmailPassword(
         return {
           success: true,
           needsConfirmation: true,
-          message: 'Account created! Please check your email inbox and click the confirmation link to activate your account.',
+          message: 'Account created! Check your email to confirm. Once you click the email link, your account is verified and you can sign in.',
         };
       }
       await ensureUserProvisioned(data.user);
@@ -300,6 +355,30 @@ export async function signUpWithEmailPassword(
   };
 }
 
+export async function verifyEmailOtpCode(
+  email: string,
+  token: string
+): Promise<{ success: boolean; user?: AppUserProfile; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { success: false, error: 'Supabase is not configured.' };
+  }
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: token.trim(),
+    type: 'signup',
+  });
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  if (data.user) {
+    await ensureUserProvisioned(data.user);
+    const user = formatSupabaseUser(data.user);
+    localStorage.setItem('wingo_active_user', JSON.stringify(user));
+    return { success: true, user };
+  }
+  return { success: false, error: 'Verification succeeded, please log in with your email and password.' };
+}
+
 export async function resendSignupConfirmation(
   email: string
 ): Promise<{ success: boolean; message?: string; error?: string }> {
@@ -310,7 +389,7 @@ export async function resendSignupConfirmation(
     type: 'signup',
     email: email.trim(),
     options: {
-      emailRedirectTo: `${window.location.origin}/`,
+      emailRedirectTo: buildAppRedirectUrl(window.location.origin),
     },
   });
   if (error) {
@@ -332,7 +411,7 @@ export async function sendPasswordResetEmail(
     return { success: false, error: 'Supabase is not configured.' };
   }
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `${window.location.origin}/`,
+    redirectTo: buildAppRedirectUrl(window.location.origin),
   });
   if (error) {
     if (error.message.toLowerCase().includes('rate limit') || (error as any).status === 429) {
@@ -344,6 +423,19 @@ export async function sendPasswordResetEmail(
     return { success: false, error: error.message };
   }
   return { success: true, message: 'Password reset link sent! Check your email inbox.' };
+}
+
+export async function updateAccountPassword(
+  newPassword: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { success: false, error: 'Supabase is not configured.' };
+  }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) {
+    return { success: false, error: error.message };
+  }
+  return { success: true };
 }
 
 export async function logoutUser(): Promise<void> {
