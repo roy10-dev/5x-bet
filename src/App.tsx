@@ -45,6 +45,7 @@ import {
   saveHistory,
   loadUserBets,
   saveUserBets,
+  clearUserSessionStorage,
   UserBetRecord,
   WalletTransaction,
 } from './utils/storage';
@@ -55,6 +56,7 @@ import {
   settlePendingBetsFromResults,
   TransactionPill,
 } from './utils/ledger';
+import { getAvatarInitial } from './utils/upi';
 import { generateSimulatedRoundBets } from './game/simulation';
 import { sounds } from './utils/audio';
 
@@ -69,6 +71,7 @@ import { RoundResultModal } from './components/RoundResultModal';
 import { HistoryAndStats } from './components/HistoryAndStats';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { AuthModal } from './components/AuthModal';
+import { AdminApprovalPanel } from './components/AdminApprovalPanel';
 import { useIsMobile } from './hooks/useMediaQuery';
 import {
   getActiveUser,
@@ -78,8 +81,6 @@ import {
   fetchUserWalletAndProfile,
   recordBetInSupabase,
   settleBetInSupabase,
-  recordDepositInSupabase,
-  recordWithdrawalInSupabase,
   fetchUserTransactionsFromSupabase,
   recordRoundInSupabase,
   fetchRoundsFromSupabase,
@@ -92,12 +93,22 @@ import {
 } from './lib/supabase';
 
 export default function App() {
-  // 1. Persistent State
-  const [balance, setBalance] = useState<number>(() => loadWalletBalance());
-  const [totalBetVolume, setTotalBetVolume] = useState<number>(() => loadTotalBetVolume());
-  const [transactions, setTransactions] = useState<WalletTransaction[]>(() => loadTransactions());
+  // 1. User-scoped state starts empty/zero until auth is confirmed
+  const [balance, setBalance] = useState<number>(0);
+  const [totalBetVolume, setTotalBetVolume] = useState<number>(0);
+  const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [history, setHistory] = useState<RoundResult[]>(() => loadHistory());
-  const [userBets, setUserBets] = useState<UserBetRecord[]>(() => loadUserBets());
+  const [userBets, setUserBets] = useState<UserBetRecord[]>([]);
+  const [manualRequests, setManualRequests] = useState<Array<{
+    id: string;
+    kind: 'deposit' | 'withdraw';
+    amount: number;
+    status: string;
+    upiPhone?: string;
+    upiId?: string;
+    utr?: string;
+    createdAt: string;
+  }>>([]);
   const [showVipRoadmap, setShowVipRoadmap] = useState<boolean>(false);
   const [copiedInvite, setCopiedInvite] = useState<boolean>(false);
 
@@ -132,6 +143,41 @@ export default function App() {
 
   const isMobile = useIsMobile();
 
+  const fetchMyManualRequests = async (userId: string) => {
+    try {
+      const res = await fetch(`/api/manual-requests/${encodeURIComponent(userId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.requests)) {
+          setManualRequests(data.requests);
+        }
+      }
+    } catch {
+      // ignore network fallback
+    }
+  };
+
+  const clearClientSessionState = () => {
+    clearUserSessionStorage();
+    setUser(null);
+    setBalance(0);
+    setTotalBetVolume(0);
+    setTransactions([]);
+    setUserBets([]);
+    setCurrentRoundUserBets([]);
+    setManualRequests([]);
+    setIsDepositOpen(false);
+    setIsWithdrawOpen(false);
+    setIsBetSlipOpen(false);
+  };
+
+  const hydrateLocalUserCache = () => {
+    setBalance(loadWalletBalance());
+    setTotalBetVolume(loadTotalBetVolume());
+    setTransactions(loadTransactions());
+    setUserBets(loadUserBets());
+  };
+
   const syncUserWithDatabase = async (userId: string) => {
     try {
       const walletData = await fetchUserWalletAndProfile(userId);
@@ -155,6 +201,7 @@ export default function App() {
           return settled.updated;
         });
       }
+      await fetchMyManualRequests(userId);
       const remoteRounds = await fetchRoundsFromSupabase();
       if (remoteRounds && remoteRounds.length > 0) {
         setHistory(remoteRounds);
@@ -182,12 +229,15 @@ export default function App() {
     }
 
     getActiveUser().then((initialUser) => {
-      setUser(initialUser);
       if (initialUser) {
+        setUser(initialUser);
+        hydrateLocalUserCache();
         syncUserWithDatabase(initialUser.id);
         if (callbackInfo.type === 'signup') {
-          setAuthSuccessBanner('Email confirmed! Welcome to 5XBET — your ₹100 wallet is ready.');
+          setAuthSuccessBanner('Email confirmed! Welcome to 5XBET — your ₹100 welcome credit is ready.');
         }
+      } else {
+        clearClientSessionState();
       }
       if (callbackInfo.hasTokens || callbackInfo.hasCode) {
         cleanAuthCallbackUrl();
@@ -201,9 +251,12 @@ export default function App() {
 
     const unsubscribe = subscribeToAuthChanges(
       (updatedUser) => {
-        setUser(updatedUser);
         if (updatedUser) {
+          setUser(updatedUser);
+          hydrateLocalUserCache();
           syncUserWithDatabase(updatedUser.id);
+        } else {
+          clearClientSessionState();
         }
       },
       () => {
@@ -218,7 +271,7 @@ export default function App() {
   const handleLogout = async () => {
     sounds.playClick();
     await logoutUser();
-    setUser(null);
+    clearClientSessionState();
   };
 
   // 5. Bet Slip State
@@ -641,73 +694,11 @@ export default function App() {
     }
   };
 
-  // Deposit Success
-  const handleDepositSuccess = async (amount: number, method: string) => {
-    let newBal = balance + amount;
+  // Manual UPI request submission refreshes the pending list without altering balance
+  const handleManualRequestSubmitted = () => {
     if (user) {
-      try {
-        const syncedBal = await recordDepositInSupabase({
-          userId: user.id,
-          amount,
-          method,
-          currentBalance: balance,
-        });
-        if (typeof syncedBal === 'number') {
-          newBal = syncedBal;
-        }
-      } catch {
-        // Fallback to local
-      }
+      void fetchMyManualRequests(user.id);
     }
-    setBalance(newBal);
-    saveWalletBalance(newBal);
-
-    const tx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
-      type: 'deposit',
-      amount,
-      balanceAfter: newBal,
-      timestamp: Date.now(),
-      details: `Recharge via ${method}`,
-    };
-    const newTxList = [tx, ...transactions];
-    setTransactions(newTxList);
-    saveTransactions(newTxList);
-  };
-
-  // Withdraw Success
-  const handleWithdrawSuccess = async (amount: number, details: string) => {
-    let newBal = Math.max(0, balance - amount);
-    if (user) {
-      try {
-        const syncedBal = await recordWithdrawalInSupabase({
-          userId: user.id,
-          amount,
-          payoutMode: details.includes('UPI') ? 'UPI' : 'IMPS',
-          payoutTarget: details,
-          currentBalance: balance,
-        });
-        if (typeof syncedBal === 'number') {
-          newBal = syncedBal;
-        }
-      } catch {
-        // Fallback to local
-      }
-    }
-    setBalance(newBal);
-    saveWalletBalance(newBal);
-
-    const tx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
-      type: 'withdraw',
-      amount,
-      balanceAfter: newBal,
-      timestamp: Date.now(),
-      details,
-    };
-    const newTxList = [tx, ...transactions];
-    setTransactions(newTxList);
-    saveTransactions(newTxList);
   };
 
   const vipProgress = calculateVipProgress(totalBetVolume);
@@ -884,6 +875,8 @@ export default function App() {
                     history={history}
                     userBets={userBets}
                     currentRoundLiabilityMap={currentEngineResult.liabilityMap}
+                    isAuthenticated={Boolean(user)}
+                    onRequireAuth={() => requireAuthForAction('Please sign in or create an account to view your bets.')}
                   />
                 </div>
               </div>
@@ -1118,14 +1111,8 @@ export default function App() {
             {/* Profile Overview Card */}
             <div className="bg-white border-2 border-slate-200/90 shadow-sm text-slate-900 dark:bg-gradient-to-b dark:from-[#152e50] dark:via-[#10243e] dark:to-[#0a182c] dark:border-[#255085] dark:text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0099ff] to-[#0055b3] border-2 border-[#00c8ff]/50 flex items-center justify-center font-black text-xl text-white shadow-md">
-                  {user?.avatar ? (
-                    <img src={user.avatar} alt="Profile" className="w-full h-full rounded-2xl object-cover" />
-                  ) : user?.name ? (
-                    user.name[0].toUpperCase()
-                  ) : (
-                    <User className="w-7 h-7 text-white" />
-                  )}
+                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#0099ff] to-[#0055b3] border-2 border-[#00c8ff]/50 flex items-center justify-center font-black text-xl text-white shadow-md shrink-0 select-none">
+                  {user ? getAvatarInitial(user.name, user.email) : <User className="w-7 h-7 text-white" />}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -1134,7 +1121,7 @@ export default function App() {
                     </h3>
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 border border-emerald-400 dark:border-emerald-500/50 text-[10px] font-black dark:text-emerald-300">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      {user && !user.isDemo ? 'Verified Account' : 'Guest Mode (₹100 Auto)'}
+                      {user && !user.isDemo ? 'Verified Account' : user ? 'Demo Account' : 'Guest · Sign In Required'}
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-300 font-mono flex items-center gap-2 mt-1">
@@ -1434,7 +1421,62 @@ export default function App() {
                   );
                 })()}
               </div>
+
+              {/* Manual UPI Requests Status */}
+              {user && manualRequests.length > 0 && (
+                <div className="pt-4 border-t border-slate-200 dark:border-[#214775] space-y-2">
+                  <div className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-300">
+                    UPI Deposit / Withdrawal Requests
+                  </div>
+                  <div className="space-y-1.5">
+                    {manualRequests.slice(0, 8).map((mr) => (
+                      <div
+                        key={mr.id}
+                        className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 dark:border-[#1f4777] dark:bg-[#0b192c] flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-black uppercase text-[10px] text-slate-700 dark:text-slate-200">
+                              {mr.kind}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded border text-[9px] font-black uppercase ${
+                                mr.status === 'PENDING'
+                                  ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-500/40'
+                                  : mr.status === 'APPROVED'
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-500/40'
+                                  : 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-500/40'
+                              }`}
+                            >
+                              {mr.status}
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              {mr.id}
+                            </span>
+                          </div>
+                          {mr.upiId && (
+                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                              To: {mr.upiId}
+                            </div>
+                          )}
+                        </div>
+                        <span className="font-mono font-black text-slate-900 dark:text-white shrink-0">
+                          ₹{mr.amount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+
+            <AdminApprovalPanel
+              onBalanceChanged={() => {
+                if (user) {
+                  void syncUserWithDatabase(user.id);
+                }
+              }}
+            />
           </div>
         )}
       </main>
@@ -1492,14 +1534,16 @@ export default function App() {
       <DepositModal
         isOpen={isDepositOpen}
         onClose={() => setIsDepositOpen(false)}
-        onDepositSuccess={handleDepositSuccess}
+        user={user}
+        onRequestSubmitted={handleManualRequestSubmitted}
       />
 
       <WithdrawModal
         isOpen={isWithdrawOpen}
         onClose={() => setIsWithdrawOpen(false)}
         walletBalance={balance}
-        onWithdrawSuccess={handleWithdrawSuccess}
+        user={user}
+        onRequestSubmitted={handleManualRequestSubmitted}
       />
 
       <RoundResultModal

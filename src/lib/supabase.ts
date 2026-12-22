@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
 import { buildAppRedirectUrl, parseAuthCallback, ParsedAuthCallback } from './authRedirect';
+import { clearUserSessionStorage } from '../utils/storage';
 
 // Environment variables for client-side Supabase (supports both new publishable keys and legacy anon keys)
 // Falls back to the configured project public credentials if .env is not yet created locally.
@@ -72,7 +73,6 @@ function formatSupabaseUser(user: SupabaseUser): AppUserProfile {
     id: user.id,
     email: user.email,
     name: user.user_metadata?.full_name || user.user_metadata?.name || (user.email ? user.email.split('@')[0] : `MEMBER_${user.id.slice(0, 6)}`),
-    avatar: user.user_metadata?.avatar_url || user.user_metadata?.picture,
     uid: user.user_metadata?.custom_uid || user.id.replace(/\D/g, '').slice(0, 7) || '4728097',
     vipLevel: user.user_metadata?.vip_level || 1,
     isDemo: false,
@@ -87,7 +87,7 @@ async function ensureUserProvisioned(user: SupabaseUser): Promise<void> {
       id: user.id,
       uid: profile.uid,
       full_name: profile.name,
-      avatar_url: profile.avatar || null,
+      avatar_url: null,
     }, { onConflict: 'id', ignoreDuplicates: true });
 
     await supabase.from('wallets').upsert({
@@ -194,7 +194,7 @@ export function subscribeToAuthChanges(
         localStorage.setItem('wingo_active_user', JSON.stringify(profile));
         callback(profile);
       } else if (event === 'SIGNED_OUT') {
-        localStorage.removeItem('wingo_active_user');
+        clearUserSessionStorage();
         callback(null);
       } else {
         const stored = localStorage.getItem('wingo_active_user');
@@ -512,7 +512,7 @@ export async function logoutUser(): Promise<void> {
       // ignore
     }
   }
-  localStorage.removeItem('wingo_active_user');
+  clearUserSessionStorage();
 }
 
 /**
@@ -565,9 +565,9 @@ export async function fetchUserWalletAndProfile(userId: string): Promise<UserWal
         .eq('id', safeUserId)
         .maybeSingle();
 
-      const balance = wallet ? Number(wallet.balance_inr) : 100.00;
-      const locked = wallet ? Number(wallet.locked_inr) : 0.00;
-      const totalVolume = profile ? Number(profile.total_bet_volume) : 0.00;
+      const balance = wallet ? Number(wallet.balance_inr) : 0.0;
+      const locked = wallet ? Number(wallet.locked_inr) : 0.0;
+      const totalVolume = profile ? Number(profile.total_bet_volume) : 0.0;
       const vipLevel = profile ? Number(profile.vip_level) : 1;
 
       return { balance, locked, totalVolume, vipLevel };
@@ -576,7 +576,7 @@ export async function fetchUserWalletAndProfile(userId: string): Promise<UserWal
     }
   }
 
-  return { balance: 100.00, locked: 0, totalVolume: 0, vipLevel: 1 };
+  return { balance: 0.0, locked: 0, totalVolume: 0, vipLevel: 1 };
 }
 
 export async function recordBetInSupabase(params: {

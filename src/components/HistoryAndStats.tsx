@@ -17,12 +17,16 @@ interface HistoryAndStatsProps {
   history: RoundResult[];
   userBets: UserBetRecord[];
   currentRoundLiabilityMap?: Record<number, number>;
+  isAuthenticated?: boolean;
+  onRequireAuth?: () => void;
 }
 
 export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
   history,
   userBets,
   currentRoundLiabilityMap,
+  isAuthenticated = false,
+  onRequireAuth,
 }) => {
   const [activeTab, setActiveTab] = useState<'history' | 'chart' | 'my_history' | 'engine'>('history');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -92,7 +96,7 @@ export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
         {[
           { id: 'history', label: 'Match History', icon: History },
           { id: 'chart', label: 'Frequency Chart', icon: BarChart3 },
-          { id: 'my_history', label: userBets.length > 0 ? `My Bet Slips (${userBets.length})` : 'My Bet Slips', icon: User },
+          { id: 'my_history', label: `My Bets (${userBets.length})`, icon: User },
           { id: 'engine', label: 'Server Risk Engine', icon: Cpu },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -311,7 +315,23 @@ export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
 
         return (
           <div className="p-4">
-            {userBets.length === 0 ? (
+            {!isAuthenticated && userBets.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2.5">
+                <p>Sign in to view your active and settled bets.</p>
+                {onRequireAuth && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playClick();
+                      onRequireAuth();
+                    }}
+                    className="px-4 py-1.5 rounded-lg bg-[#0099ff] hover:bg-[#0077cc] text-white font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                )}
+              </div>
+            ) : userBets.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                 No active or settled bets in this session yet.
               </div>

@@ -27,10 +27,23 @@ const STORAGE_KEYS = {
   TRANSACTIONS: 'wingo_transactions_v2',
   SOUND_ENABLED: 'wingo_sound_enabled_v1',
   BET_VOLUME: 'wingo_total_bet_volume_v2',
+  ACTIVE_USER: 'wingo_active_user',
 };
 
-const DEFAULT_BALANCE = 100.0;
+const DEFAULT_BALANCE = 0.0;
 const DEFAULT_BET_VOLUME = 0.0;
+
+export function clearUserSessionStorage(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.BALANCE);
+    localStorage.removeItem(STORAGE_KEYS.USER_BETS);
+    localStorage.removeItem(STORAGE_KEYS.TRANSACTIONS);
+    localStorage.removeItem(STORAGE_KEYS.BET_VOLUME);
+    localStorage.removeItem(STORAGE_KEYS.ACTIVE_USER);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadTotalBetVolume(): number {
   try {
@@ -81,17 +94,7 @@ export function loadTransactions(): WalletTransaction[] {
   } catch {
     // fallback
   }
-  return [
-    {
-      id: 'tx-seed-1',
-      type: 'bonus',
-      amount: 100,
-      balanceAfter: 100,
-      method: 'Welcome Credit',
-      details: 'Welcome bonus credit to account',
-      timestamp: Date.now() - 3600000,
-    },
-  ];
+  return [];
 }
 
 export function saveTransactions(transactions: WalletTransaction[]): void {

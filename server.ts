@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import nodemailer from 'nodemailer';
 import { createServer as createViteServer } from 'vite';
 import { createClient } from '@supabase/supabase-js';
 import {
@@ -881,56 +882,524 @@ app.get('/api/wallet/:userId', async (req: Request, res: Response) => {
   }
 });
 
-// 3C. Authoritative Wallet Deposit / Recharge API (Instant Sandbox & Production ready)
-app.post('/api/wallet/deposit', async (req: Request, res: Response) => {
+// 3C. Legacy instant deposit/withdraw disabled in favor of manual UPI approval
+app.post('/api/wallet/deposit', (_req: Request, res: Response) => {
+  return res.status(403).json({
+    error: 'Automatic deposits are disabled. Please submit a manual UPI request via /api/deposit-request.',
+  });
+});
+
+app.post('/api/wallet/withdraw', (_req: Request, res: Response) => {
+  return res.status(403).json({
+    error: 'Automatic withdrawals are disabled. Please submit a manual UPI request via /api/withdraw-request.',
+  });
+});
+
+// ============================================================================
+// MANUAL UPI DEPOSIT / WITHDRAWAL REQUESTS + EMAIL + ADMIN APPROVAL
+// ============================================================================
+
+interface ManualPaymentRequest {
+  id: string;
+  kind: 'deposit' | 'withdraw';
+  userId: string;
+  username: string;
+  email?: string;
+  amount: number;
+  upiPhone?: string;
+  upiId?: string;
+  utr?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  adminNote?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+const manualRequestsPath = path.join(__dirname, 'manual_requests_store.json');
+const adminConfigPath = path.join(__dirname, 'admin_config_store.json');
+const manualRequests: ManualPaymentRequest[] = [];
+const adminSessions = new Map<string, number>();
+const ADMIN_SESSION_TTL_MS = 4 * 60 * 60 * 1000;
+
+function loadManualRequests(): void {
   try {
-    const { userId, amount, method } = req.body;
-    const numAmount = Number(amount);
-    if (!userId || isNaN(numAmount) || numAmount <= 0) {
-      return res.status(400).json({ error: 'Valid userId and positive amount required.' });
+    if (fs.existsSync(manualRequestsPath)) {
+      const parsed = JSON.parse(fs.readFileSync(manualRequestsPath, 'utf8'));
+      if (Array.isArray(parsed)) {
+        manualRequests.splice(0, manualRequests.length, ...parsed);
+      }
     }
-    const result = await walletManager.creditWallet(
+  } catch (err) {
+    console.warn('[ManualUPI] Failed to load manual_requests_store.json:', err);
+  }
+}
+
+function saveManualRequests(): void {
+  try {
+    fs.writeFileSync(manualRequestsPath, JSON.stringify(manualRequests, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('[ManualUPI] Failed to save manual_requests_store.json:', err);
+  }
+}
+
+loadManualRequests();
+
+function escapeHtml(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function stripHeaderNewlines(value: string): string {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function sanitizeTextField(value: unknown, maxLen = 120): string {
+  return String(value ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, maxLen);
+}
+
+function normalizePhoneServer(raw: string): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  return digits;
+}
+
+function isValidUpiPhoneServer(raw: string): boolean {
+  return /^[6-9]\d{9}$/.test(normalizePhoneServer(raw));
+}
+
+function isValidUpiIdServer(raw: string): boolean {
+  return /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(String(raw || '').trim());
+}
+
+async function sendAdminNotificationEmail(params: {
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<{ sent: boolean; channel: 'smtp' | 'resend' | 'none' }> {
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim();
+  const safeSubject = stripHeaderNewlines(params.subject);
+
+  if (!adminEmail) {
+    console.info(`[ManualUPI Email] ADMIN_EMAIL not configured. Logged request: ${safeSubject}`);
+    return { sent: false, channel: 'none' };
+  }
+
+  const smtpHost = (process.env.SMTP_HOST || '').trim();
+  const smtpPort = Number(process.env.SMTP_PORT || 587);
+  const smtpUser = (process.env.SMTP_USER || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || '').trim();
+  const smtpFrom = stripHeaderNewlines(process.env.SMTP_FROM || smtpUser || 'noreply@5xbet.local');
+
+  if (smtpHost && smtpUser && smtpPass) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+      await transporter.sendMail({
+        from: smtpFrom,
+        to: adminEmail,
+        subject: safeSubject,
+        text: params.text,
+        html: params.html,
+      });
+      return { sent: true, channel: 'smtp' };
+    } catch (err) {
+      console.warn('[ManualUPI Email] SMTP send failed:', err);
+    }
+  }
+
+  const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendApiKey) {
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: smtpFrom.includes('@') ? smtpFrom : 'onboarding@resend.dev',
+          to: [adminEmail],
+          subject: safeSubject,
+          text: params.text,
+          html: params.html,
+        }),
+      });
+      if (resp.ok) {
+        return { sent: true, channel: 'resend' };
+      }
+      console.warn('[ManualUPI Email] Resend API returned status:', resp.status);
+    } catch (err) {
+      console.warn('[ManualUPI Email] Resend send failed:', err);
+    }
+  }
+
+  console.info(`[ManualUPI Email] No SMTP/Resend credentials configured. Request saved as PENDING: ${safeSubject}`);
+  return { sent: false, channel: 'none' };
+}
+
+interface AdminConfigStore {
+  passcodeHash: string;
+  passcodeSalt: string;
+}
+
+function loadAdminConfig(): AdminConfigStore | null {
+  try {
+    if (fs.existsSync(adminConfigPath)) {
+      const parsed = JSON.parse(fs.readFileSync(adminConfigPath, 'utf8'));
+      if (parsed?.passcodeHash && parsed?.passcodeSalt) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore corrupt config
+  }
+  return null;
+}
+
+function saveAdminConfig(cfg: AdminConfigStore): void {
+  fs.writeFileSync(adminConfigPath, JSON.stringify(cfg, null, 2), 'utf8');
+}
+
+function verifySecretEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function isAdminPasscodeValid(candidate: string): boolean {
+  const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+  if (envPasscode.length > 0) {
+    return verifySecretEqual(candidate, envPasscode);
+  }
+  const saved = loadAdminConfig();
+  if (!saved) return false;
+  const derived = crypto.scryptSync(candidate, saved.passcodeSalt, 64);
+  const stored = Buffer.from(saved.passcodeHash, 'hex');
+  if (derived.length !== stored.length) return false;
+  return crypto.timingSafeEqual(derived, stored);
+}
+
+function issueAdminSessionToken(): string {
+  const token = crypto.randomBytes(32).toString('hex');
+  adminSessions.set(token, Date.now() + ADMIN_SESSION_TTL_MS);
+  return token;
+}
+
+function requireAdminAuth(req: Request, res: Response, next: express.NextFunction) {
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return res.status(401).json({ error: 'Admin authentication required.' });
+  }
+  const expiry = adminSessions.get(token);
+  if (!expiry || expiry < Date.now()) {
+    adminSessions.delete(token);
+    return res.status(401).json({ error: 'Admin session expired. Please sign in again.' });
+  }
+  return next();
+}
+
+// 3C-1. Manual UPI Deposit Request (Logs PENDING + Emails Admin, Never Auto-Credits)
+app.post('/api/deposit-request', async (req: Request, res: Response) => {
+  try {
+    const userId = sanitizeTextField(req.body?.userId, 128);
+    const username = sanitizeTextField(req.body?.username || 'Player', 80);
+    const email = sanitizeTextField(req.body?.email || '', 120);
+    const utr = sanitizeTextField(req.body?.utr || '', 40);
+    const amount = Number(req.body?.amount);
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Please sign in before submitting a deposit request.' });
+    }
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 100 || amount > 100000) {
+      return res.status(400).json({ error: 'Deposit amount must be a whole number between ₹100 and ₹1,00,000.' });
+    }
+
+    const requestRecord: ManualPaymentRequest = {
+      id: `DEP_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      kind: 'deposit',
       userId,
-      numAmount,
-      `Recharge via ${method || 'Instant UPI'}`,
-      `dep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      'deposit'
-    );
-    return res.json({
+      username,
+      email: email || undefined,
+      amount,
+      utr: utr || undefined,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+    };
+
+    manualRequests.unshift(requestRecord);
+    saveManualRequests();
+
+    const emailBody = [
+      `New Manual UPI Deposit Request (${requestRecord.status})`,
+      `Request ID: ${requestRecord.id}`,
+      `Username: ${requestRecord.username}`,
+      `User ID: ${requestRecord.userId}`,
+      email ? `Email: ${email}` : '',
+      `Amount: ₹${requestRecord.amount.toLocaleString('en-IN')}`,
+      utr ? `UTR / Ref: ${utr}` : '',
+      `Timestamp: ${requestRecord.createdAt}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const emailHtml = `
+      <div style="font-family:system-ui,sans-serif;line-height:1.5;color:#0f172a">
+        <h2 style="margin:0 0 12px">New Manual UPI Deposit Request</h2>
+        <p><strong>Status:</strong> PENDING</p>
+        <p><strong>Request ID:</strong> ${escapeHtml(requestRecord.id)}</p>
+        <p><strong>Username:</strong> ${escapeHtml(requestRecord.username)}</p>
+        <p><strong>User ID:</strong> ${escapeHtml(requestRecord.userId)}</p>
+        ${email ? `<p><strong>Email:</strong> ${escapeHtml(email)}</p>` : ''}
+        <p><strong>Amount:</strong> ₹${escapeHtml(requestRecord.amount.toLocaleString('en-IN'))}</p>
+        ${utr ? `<p><strong>UTR / Ref:</strong> ${escapeHtml(utr)}</p>` : ''}
+        <p><strong>Timestamp:</strong> ${escapeHtml(requestRecord.createdAt)}</p>
+      </div>
+    `;
+
+    const mailResult = await sendAdminNotificationEmail({
+      subject: `[WinGo Royale] Pending Deposit ₹${requestRecord.amount} - ${requestRecord.username}`,
+      text: emailBody,
+      html: emailHtml,
+    });
+
+    return res.status(201).json({
       success: true,
-      newBalance: result.newBalance,
-      message: `₹${numAmount.toLocaleString()} added to wallet successfully.`,
+      request: requestRecord,
+      emailSent: mailResult.sent,
+      message: 'Deposit request recorded. Pending admin verification.',
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Deposit failed' });
+    console.error('[ManualUPI] Deposit request error:', err);
+    return res.status(500).json({ error: 'Could not submit deposit request.' });
   }
 });
 
-// 3D. Authoritative Wallet Withdrawal API
-app.post('/api/wallet/withdraw', async (req: Request, res: Response) => {
+// 3C-2. Manual UPI Withdrawal Request (Logs PENDING + Emails Admin, Never Auto-Pays)
+app.post('/api/withdraw-request', async (req: Request, res: Response) => {
   try {
-    const { userId, amount, payoutTarget, payoutMode } = req.body;
-    const numAmount = Number(amount);
-    if (!userId || isNaN(numAmount) || numAmount < 100) {
-      return res.status(400).json({ error: 'Minimum withdrawal amount is ₹100.00.' });
+    const userId = sanitizeTextField(req.body?.userId, 128);
+    const username = sanitizeTextField(req.body?.username || 'Player', 80);
+    const email = sanitizeTextField(req.body?.email || '', 120);
+    const amount = Number(req.body?.amount);
+    const upiPhone = normalizePhoneServer(String(req.body?.upiPhone || ''));
+    const upiId = sanitizeTextField(req.body?.upiId || '', 120);
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Please sign in before submitting a withdrawal request.' });
     }
-    const result = await walletManager.debitWallet(
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 100) {
+      return res.status(400).json({ error: 'Minimum withdrawal amount is ₹100.' });
+    }
+    if (!isValidUpiPhoneServer(upiPhone)) {
+      return res.status(400).json({ error: 'Enter a valid 10-digit UPI phone number.' });
+    }
+    if (!isValidUpiIdServer(upiId)) {
+      return res.status(400).json({ error: 'Enter a valid UPI ID (e.g., name@okhdfcbank).' });
+    }
+
+    const wallet = await walletManager.getOrCreateWallet(userId);
+    const pendingWithdrawTotal = manualRequests
+      .filter((r) => r.kind === 'withdraw' && r.userId === userId && r.status === 'PENDING')
+      .reduce((sum, r) => sum + r.amount, 0);
+
+    if (amount + pendingWithdrawTotal > wallet.balance_inr) {
+      return res.status(400).json({
+        error:
+          pendingWithdrawTotal > 0
+            ? `Insufficient balance after accounting for ₹${pendingWithdrawTotal.toLocaleString('en-IN')} in pending withdrawal requests.`
+            : 'Withdrawal amount exceeds available wallet balance.',
+      });
+    }
+
+    const requestRecord: ManualPaymentRequest = {
+      id: `WDR_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      kind: 'withdraw',
       userId,
-      numAmount,
-      `Withdrawal to ${payoutMode || 'UPI'}: ${payoutTarget || 'Default VPA'}`,
-      `wdr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-    );
-    if (!result.success) {
-      return res.status(400).json({ error: result.error });
-    }
-    return res.json({
+      username,
+      email: email || undefined,
+      amount,
+      upiPhone,
+      upiId,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+    };
+
+    manualRequests.unshift(requestRecord);
+    saveManualRequests();
+
+    const emailBody = [
+      `New Manual UPI Withdrawal Request (${requestRecord.status})`,
+      `Request ID: ${requestRecord.id}`,
+      `Username: ${requestRecord.username}`,
+      `User ID: ${requestRecord.userId}`,
+      email ? `Email: ${email}` : '',
+      `Amount: ₹${requestRecord.amount.toLocaleString('en-IN')}`,
+      `UPI Phone Number: ${upiPhone}`,
+      `UPI ID: ${upiId}`,
+      `Timestamp: ${requestRecord.createdAt}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const emailHtml = `
+      <div style="font-family:system-ui,sans-serif;line-height:1.5;color:#0f172a">
+        <h2 style="margin:0 0 12px">New Manual UPI Withdrawal Request</h2>
+        <p><strong>Status:</strong> PENDING</p>
+        <p><strong>Request ID:</strong> ${escapeHtml(requestRecord.id)}</p>
+        <p><strong>Username:</strong> ${escapeHtml(requestRecord.username)}</p>
+        <p><strong>User ID:</strong> ${escapeHtml(requestRecord.userId)}</p>
+        ${email ? `<p><strong>Email:</strong> ${escapeHtml(email)}</p>` : ''}
+        <p><strong>Amount:</strong> ₹${escapeHtml(requestRecord.amount.toLocaleString('en-IN'))}</p>
+        <p><strong>UPI Phone Number:</strong> ${escapeHtml(upiPhone)}</p>
+        <p><strong>UPI ID:</strong> ${escapeHtml(upiId)}</p>
+        <p><strong>Timestamp:</strong> ${escapeHtml(requestRecord.createdAt)}</p>
+      </div>
+    `;
+
+    const mailResult = await sendAdminNotificationEmail({
+      subject: `[WinGo Royale] Pending Withdrawal ₹${requestRecord.amount} - ${requestRecord.username}`,
+      text: emailBody,
+      html: emailHtml,
+    });
+
+    return res.status(201).json({
       success: true,
-      newBalance: result.newBalance,
-      message: `Withdrawal of ₹${numAmount.toLocaleString()} initiated.`,
+      request: requestRecord,
+      emailSent: mailResult.sent,
+      message: 'Withdrawal request submitted. Admin will manually send funds to your UPI after review.',
     });
   } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Withdrawal failed' });
+    console.error('[ManualUPI] Withdrawal request error:', err);
+    return res.status(500).json({ error: 'Could not submit withdrawal request.' });
   }
+});
+
+// 3C-3. User's Own Manual Requests
+app.get('/api/manual-requests/:userId', (req: Request, res: Response) => {
+  const userId = sanitizeTextField(req.params.userId, 128);
+  const items = manualRequests.filter((r) => r.userId === userId).slice(0, 30);
+  return res.json({ success: true, requests: items });
+});
+
+// 3C-4. Protected Admin Approval Endpoints
+app.get('/api/admin/status', (_req: Request, res: Response) => {
+  const hasEnvPasscode = Boolean((process.env.ADMIN_PASSCODE || '').trim());
+  const hasStoredHash = Boolean(loadAdminConfig());
+  return res.json({
+    configured: hasEnvPasscode || hasStoredHash,
+    needsSetup: !hasEnvPasscode && !hasStoredHash,
+    emailConfigured: Boolean((process.env.ADMIN_EMAIL || '').trim()),
+  });
+});
+
+app.post('/api/admin/setup', (req: Request, res: Response) => {
+  if ((process.env.ADMIN_PASSCODE || '').trim().length > 0 || loadAdminConfig()) {
+    return res.status(409).json({ error: 'Admin passcode is already configured.' });
+  }
+  const passcode = String(req.body?.passcode || '');
+  if (passcode.length < 8) {
+    return res.status(400).json({ error: 'Choose an admin passcode with at least 8 characters.' });
+  }
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(passcode, salt, 64).toString('hex');
+  saveAdminConfig({ passcodeHash: hash, passcodeSalt: salt });
+  const token = issueAdminSessionToken();
+  return res.status(201).json({ success: true, token });
+});
+
+app.post('/api/admin/login', (req: Request, res: Response) => {
+  const passcode = String(req.body?.passcode || '');
+  if (!passcode || !isAdminPasscodeValid(passcode)) {
+    return res.status(401).json({ error: 'Invalid admin passcode.' });
+  }
+  const token = issueAdminSessionToken();
+  return res.json({ success: true, token });
+});
+
+app.get('/api/admin/requests', requireAdminAuth, (_req: Request, res: Response) => {
+  return res.json({ success: true, requests: manualRequests.slice(0, 100) });
+});
+
+app.post('/api/admin/requests/:id/approve', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const id = sanitizeTextField(req.params.id, 80);
+    const note = sanitizeTextField(req.body?.note || '', 160);
+    const target = manualRequests.find((r) => r.id === id);
+    if (!target) {
+      return res.status(404).json({ error: 'Request not found.' });
+    }
+    if (target.status !== 'PENDING') {
+      return res.status(409).json({ error: `Request is already ${target.status}.` });
+    }
+
+    if (target.kind === 'deposit') {
+      const creditResult = await walletManager.creditWallet(
+        target.userId,
+        target.amount,
+        `Approved UPI Deposit (${target.id})${target.utr ? ` · UTR ${target.utr}` : ''}`,
+        target.id,
+        'deposit'
+      );
+      target.status = 'APPROVED';
+      target.reviewedAt = new Date().toISOString();
+      target.adminNote = note || undefined;
+      saveManualRequests();
+      return res.json({
+        success: true,
+        request: target,
+        newBalance: creditResult.newBalance,
+      });
+    }
+
+    const debitResult = await walletManager.debitWallet(
+      target.userId,
+      target.amount,
+      `Approved UPI Withdrawal to ${target.upiId || target.upiPhone} (${target.id})`,
+      target.id
+    );
+    if (!debitResult.success) {
+      return res.status(400).json({ error: debitResult.error || 'Insufficient user balance to approve withdrawal.' });
+    }
+    target.status = 'APPROVED';
+    target.reviewedAt = new Date().toISOString();
+    target.adminNote = note || undefined;
+    saveManualRequests();
+    return res.json({
+      success: true,
+      request: target,
+      newBalance: debitResult.newBalance,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Approval failed.' });
+  }
+});
+
+app.post('/api/admin/requests/:id/reject', requireAdminAuth, (req: Request, res: Response) => {
+  const id = sanitizeTextField(req.params.id, 80);
+  const note = sanitizeTextField(req.body?.note || '', 160);
+  const target = manualRequests.find((r) => r.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'Request not found.' });
+  }
+  if (target.status !== 'PENDING') {
+    return res.status(409).json({ error: `Request is already ${target.status}.` });
+  }
+  target.status = 'REJECTED';
+  target.reviewedAt = new Date().toISOString();
+  target.adminNote = note || undefined;
+  saveManualRequests();
+  return res.json({ success: true, request: target });
 });
 
 // 3E. Reset / Demo Wallet Balance API

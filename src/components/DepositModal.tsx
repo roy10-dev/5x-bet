@@ -1,39 +1,65 @@
 import React, { useState } from 'react';
-import { X, CheckCircle, CreditCard, Smartphone, Zap, AlertCircle, FlaskConical } from 'lucide-react';
+import { X, Copy, Check, AlertCircle, Clock, QrCode, Smartphone } from 'lucide-react';
 import { sounds } from '../utils/audio';
-import { MAX_DEPOSIT_INR, MIN_DEPOSIT_INR, validateDepositAmount } from '../utils/ledger';
+import {
+  MAX_UPI_DEPOSIT_INR,
+  MIN_UPI_AMOUNT_INR,
+  sanitizeImageUrl,
+  validateManualDepositInput,
+} from '../utils/upi';
+
+export interface DepositRequestSummary {
+  id: string;
+  amount: number;
+  status: string;
+  createdAt: string;
+  utr?: string;
+}
 
 interface DepositModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onDepositSuccess: (amount: number, method: string) => void;
-  defaultDemoMode?: boolean;
+  user: { id: string; name?: string; email?: string } | null;
+  onRequestSubmitted?: (req: DepositRequestSummary) => void;
 }
 
 export const DepositModal: React.FC<DepositModalProps> = ({
   isOpen,
   onClose,
-  onDepositSuccess,
-  defaultDemoMode = false,
+  user,
+  onRequestSubmitted,
 }) => {
-  const [tab, setTab] = useState<'upi' | 'razorpay' | 'card'>('upi');
   const [customAmount, setCustomAmount] = useState<string>('500');
-  const [isDemoDepositMode, setIsDemoDepositMode] = useState<boolean>(defaultDemoMode);
+  const [utr, setUtr] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [upiId, setUpiId] = useState<string>('player@okhdfcbank');
-
-  // Card fields
-  const [cardNumber, setCardNumber] = useState<string>('4532 •••• •••• 9924');
-  const [cardExpiry, setCardExpiry] = useState<string>('08/29');
-  const [cardCvv, setCardCvv] = useState<string>('821');
-
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submittedRequest, setSubmittedRequest] = useState<DepositRequestSummary | null>(null);
+  const [copiedUpi, setCopiedUpi] = useState<boolean>(false);
 
   if (!isOpen) return null;
 
+  const adminUpiId = String(import.meta.env.VITE_ADMIN_UPI_ID || 'asishsarkar474@ibl').trim() || 'asishsarkar474@ibl';
+  const qrImageUrl = sanitizeImageUrl(
+    import.meta.env.VITE_ADMIN_UPI_QR_URL as string | undefined,
+    '/assets/aistudio/57554f1b-9def-4faa-b9a1-a6a661ad5c1e_17b903a1.jpeg'
+  );
   const presets = [100, 300, 500, 1000, 2000, 5000];
-  const validation = validateDepositAmount(customAmount, isDemoDepositMode);
+  const validation = validateManualDepositInput(customAmount);
+
+  const handleClose = () => {
+    sounds.playClick();
+    setSubmittedRequest(null);
+    setErrorMessage(null);
+    setUtr('');
+    onClose();
+  };
+
+  const handleCopyUpi = () => {
+    sounds.playClick();
+    navigator.clipboard?.writeText(adminUpiId).catch(() => undefined);
+    setCopiedUpi(true);
+    setTimeout(() => setCopiedUpi(false), 2000);
+  };
 
   const handlePresetSelect = (val: number) => {
     sounds.playClick();
@@ -44,51 +70,60 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   const handleCustomChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value.replace(/\D/g, '');
     setCustomAmount(val);
-    const nextCheck = validateDepositAmount(val, isDemoDepositMode);
+    const nextCheck = validateManualDepositInput(val);
     setErrorMessage(val.length > 0 && !nextCheck.valid ? nextCheck.error : null);
   };
 
-  const handleToggleDemoMode = () => {
-    sounds.playClick();
-    const nextMode = !isDemoDepositMode;
-    setIsDemoDepositMode(nextMode);
-    const nextCheck = validateDepositAmount(customAmount, nextMode);
-    setErrorMessage(customAmount.length > 0 && !nextCheck.valid ? nextCheck.error : null);
-  };
-
-  const handleDeposit = (e: React.FormEvent) => {
+  const handleDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const check = validateDepositAmount(customAmount, isDemoDepositMode);
+    if (!user) {
+      setErrorMessage('Please sign in to submit a deposit request.');
+      return;
+    }
+
+    const check = validateManualDepositInput(customAmount);
     if (!check.valid) {
       setErrorMessage(check.error || 'Please enter a valid deposit amount.');
       return;
     }
 
     setErrorMessage(null);
-    setIsProcessing(true);
+    setIsSubmitting(true);
     sounds.playClick();
 
-    setTimeout(() => {
-      setIsProcessing(false);
-      let methodLabel = `UPI Instant (${upiId})`;
-      if (tab === 'razorpay') methodLabel = 'Razorpay Gateway';
-      else if (tab === 'card') methodLabel = 'Card / Netbanking';
-      if (isDemoDepositMode) {
-        methodLabel = `${methodLabel} [Demo Deposit Mode]`;
+    try {
+      const response = await fetch('/api/deposit-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          username: user.name || user.email?.split('@')[0] || 'Player',
+          email: user.email || '',
+          amount: check.amount,
+          utr: utr.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        setErrorMessage(data?.error || 'Failed to submit deposit request.');
+        return;
       }
-
-      sounds.playWin();
-      onDepositSuccess(check.amount, methodLabel);
-      setSuccessNotice(`₹${check.amount.toLocaleString('en-IN')} added to your wallet!`);
-      setTimeout(() => {
-        setSuccessNotice(null);
-        onClose();
-      }, 1200);
-    }, 600);
+      setSubmittedRequest(data.request);
+      onRequestSubmitted?.(data.request);
+    } catch {
+      setErrorMessage('Network error. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manual UPI Deposit"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div className="w-full max-w-md bg-white border-2 border-slate-200/90 dark:bg-[#10243e] dark:border-[#1c406d] rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-white">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-[#1c406d]">
@@ -97,27 +132,17 @@ export const DepositModal: React.FC<DepositModalProps> = ({
               ₹
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                <span>Deposit Funds</span>
-                {isDemoDepositMode && (
-                  <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-500/40">
-                    Demo Deposit Mode
-                  </span>
-                )}
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                UPI Deposit
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {isDemoDepositMode
-                  ? 'Sandbox test credits · Instant demo crediting active'
-                  : `Limit: ₹${MIN_DEPOSIT_INR.toLocaleString('en-IN')} min – ₹${MAX_DEPOSIT_INR.toLocaleString('en-IN')} max`}
+                Manual UPI only · ₹{MIN_UPI_AMOUNT_INR.toLocaleString('en-IN')} – ₹{MAX_UPI_DEPOSIT_INR.toLocaleString('en-IN')}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => {
-              sounds.playClick();
-              onClose();
-            }}
+            onClick={handleClose}
             aria-label="Close deposit modal"
             className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#15325b] flex items-center justify-center transition-colors cursor-pointer"
           >
@@ -125,72 +150,93 @@ export const DepositModal: React.FC<DepositModalProps> = ({
           </button>
         </div>
 
-        {successNotice ? (
-          <div className="py-8 flex flex-col items-center justify-center text-center space-y-2">
-            <div className="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-md">
-              <CheckCircle className="w-8 h-8" />
+        {submittedRequest ? (
+          <div className="space-y-4 text-center">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-500/40 text-xs font-black uppercase tracking-wider">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Pending admin verification</span>
             </div>
-            <div className="text-lg font-black text-slate-900 dark:text-white">{successNotice}</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {isDemoDepositMode
-                ? 'Demo Deposit Mode balance updated.'
-                : 'Balance updated & ready for betting.'}
-            </p>
-          </div>
-        ) : (
-          <form onSubmit={handleDeposit} className="space-y-4">
-            {/* Demo Deposit Mode Guard Toggle */}
-            <div
-              className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
-                isDemoDepositMode
-                  ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:border-amber-500/50'
-                  : 'bg-slate-50 border-slate-200 dark:bg-[#0b192c] dark:border-[#1c406d]'
-              }`}
-            >
-              <div className="flex items-start gap-2 text-xs min-w-0">
-                <FlaskConical
-                  className={`w-4 h-4 shrink-0 mt-0.5 ${
-                    isDemoDepositMode ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'
-                  }`}
+
+            <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              Please send <span className="font-mono font-black text-blue-600 dark:text-cyan-300">₹{submittedRequest.amount.toLocaleString('en-IN')}</span> via UPI
+            </div>
+
+            {/* UPI QR Code */}
+            <div className="flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-50 dark:bg-[#0b192c] border border-slate-200 dark:border-[#1c406d] space-y-3">
+              <div className="bg-white p-2 rounded-xl border border-slate-200 shadow-xs">
+                <img
+                  src={qrImageUrl}
+                  alt="Admin UPI QR Code"
+                  className="w-48 h-48 object-contain"
                 />
-                <div>
-                  <div className="font-bold text-slate-800 dark:text-slate-100">Demo Deposit Mode</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                    {isDemoDepositMode
-                      ? 'Instant sandbox crediting enabled (bypasses ₹1,00,000 limit).'
-                      : 'Enforces ₹100 min – ₹1,00,000 max per deposit.'}
-                  </div>
+              </div>
+
+              <div className="w-full space-y-1.5 text-left">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                  <Smartphone className="w-3 h-3" />
+                  <span>UPI Pay ID</span>
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-[#15325b] border border-slate-300 dark:border-[#244c80]">
+                  <span data-testid="admin-upi-id" className="font-mono font-bold text-xs text-slate-900 dark:text-white truncate">
+                    {adminUpiId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyUpi}
+                    className="px-2.5 py-1 rounded-lg bg-[#0099ff] hover:bg-[#0077cc] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                  >
+                    {copiedUpi ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isDemoDepositMode}
-                aria-label="Toggle Demo Deposit Mode"
-                onClick={handleToggleDemoMode}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                  isDemoDepositMode ? 'bg-amber-500' : 'bg-slate-300 dark:bg-[#1c406d]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                    isDemoDepositMode ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-[#0b192c] border border-blue-200 dark:border-[#1c406d] text-left text-xs space-y-1 text-slate-700 dark:text-slate-300">
+              <div className="flex items-center justify-between font-mono text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400">Request ID:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{submittedRequest.id}</span>
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                Your wallet will NOT be credited automatically. Once you complete the UPI transfer, the admin will verify and credit your account manually.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full h-11 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md"
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleDepositSubmit} className="space-y-4">
+            <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-[#0b192c] border border-blue-200 dark:border-[#1c406d] flex items-start gap-2.5 text-xs">
+              <QrCode className="w-4 h-4 text-[#0099ff] shrink-0 mt-0.5" />
+              <div className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                <strong>Manual UPI Verification:</strong> Enter your amount and click Deposit to view the UPI QR code and Pay ID. Your request is sent to the admin for manual verification before balance credit.
+              </div>
             </div>
 
             {/* Amount Selection */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Select Amount (₹ INR)
+                  Deposit Amount (₹ INR)
                 </label>
-                {!isDemoDepositMode && (
-                  <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400">
-                    ₹100 – ₹1,00,000
-                  </span>
-                )}
+                <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400">
+                  ₹100 – ₹1,00,000
+                </span>
               </div>
               <div className="grid grid-cols-3 gap-2 mb-2.5">
                 {presets.map((val) => (
@@ -225,158 +271,47 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                   aria-label="Deposit amount"
                   value={customAmount}
                   onChange={handleCustomChange}
-                  placeholder={isDemoDepositMode ? 'Enter test deposit amount' : '₹100 – ₹1,00,000'}
+                  placeholder="₹100 – ₹1,00,000"
                   className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-sm bg-transparent focus:outline-hidden"
                 />
               </div>
-
-              {errorMessage && (
-                <div
-                  role="alert"
-                  className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400"
-                >
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
             </div>
 
-            {/* Payment Method Selector */}
+            {/* Optional UTR / Ref Note */}
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2 uppercase tracking-wider">
-                Payment Channel
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+                UTR / Reference Note <span className="text-slate-400 font-normal normal-case">(Optional)</span>
               </label>
-              <div className="grid grid-cols-3 p-1 rounded-xl bg-slate-100 border border-slate-200 dark:bg-[#0b192c] dark:border-[#1c406d] text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setTab('upi')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    tab === 'upi'
-                      ? 'bg-[#0099ff] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span>Instant UPI</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('razorpay')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    tab === 'razorpay'
-                      ? 'bg-[#0099ff] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>Razorpay</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('card')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    tab === 'card'
-                      ? 'bg-[#0099ff] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>Card / Net</span>
-                </button>
-              </div>
+              <input
+                type="text"
+                maxLength={40}
+                value={utr}
+                onChange={(e) => setUtr(e.target.value)}
+                placeholder="Enter 12-digit UTR if already paid"
+                className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-xl border border-slate-300 dark:border-[#1c406d] bg-slate-50 dark:bg-[#0b192c] focus:outline-hidden focus:border-[#0099ff]"
+              />
             </div>
 
-            {/* UPI View */}
-            {tab === 'upi' && (
-              <div className="space-y-2 bg-slate-50 dark:bg-[#0b192c] p-3 rounded-xl border border-slate-200 dark:border-[#1c406d]">
-                <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300">
-                  <span className="font-semibold">VPA / UPI Handle</span>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-100 dark:bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-300 dark:border-emerald-500/40">
-                    GPay / PhonePe / Paytm
-                  </span>
-                </div>
-                <input
-                  type="text"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="username@bank"
-                  className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                />
+            {errorMessage && (
+              <div
+                role="alert"
+                className="flex items-start gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/40 rounded-xl p-2.5"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
               </div>
             )}
 
-            {/* Razorpay View */}
-            {tab === 'razorpay' && (
-              <div className="space-y-2 bg-slate-50 dark:bg-[#0b192c] p-3 rounded-xl border border-slate-200 dark:border-[#1c406d] text-xs">
-                <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
-                  <span className="font-bold">Razorpay Test Gateway</span>
-                  <span className="text-[10px] text-blue-700 dark:text-cyan-300 font-mono bg-blue-50 dark:bg-[#15325b] px-2 py-0.5 rounded border border-blue-200 dark:border-[#1c406d]">
-                    Key: rzp_test_***
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  {isDemoDepositMode
-                    ? 'Demo Deposit Mode active. Simulated credits update your balance immediately.'
-                    : 'Validated deposit limits apply (₹100 – ₹1,00,000 per transaction).'}
-                </p>
-              </div>
-            )}
-
-            {/* Card View */}
-            {tab === 'card' && (
-              <div className="space-y-2.5 bg-slate-50 dark:bg-[#0b192c] p-3 rounded-xl border border-slate-200 dark:border-[#1c406d]">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Card Number
-                  </label>
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Expiry Date
-                    </label>
-                    <input
-                      type="text"
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(e.target.value)}
-                      className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      CVV Code
-                    </label>
-                    <input
-                      type="password"
-                      maxLength={4}
-                      value={cardCvv}
-                      onChange={(e) => setCardCvv(e.target.value)}
-                      className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Action Button */}
             <button
               type="submit"
-              disabled={isProcessing || !validation.valid}
+              disabled={isSubmitting || !validation.valid}
               className="w-full h-11 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] active:scale-[0.99] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg flex items-center justify-center gap-2"
             >
-              {isProcessing
-                ? 'Processing Transaction...'
+              {isSubmitting
+                ? 'Creating Deposit Request...'
                 : !validation.valid
                 ? 'Enter Valid Deposit Amount'
-                : isDemoDepositMode
-                ? `Credit ₹${validation.amount.toLocaleString('en-IN')} (Demo Mode)`
-                : `Deposit ₹${validation.amount.toLocaleString('en-IN')} Now`}
+                : `Deposit ₹${validation.amount.toLocaleString('en-IN')}`}
             </button>
           </form>
         )}

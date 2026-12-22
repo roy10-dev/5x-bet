@@ -88,5 +88,92 @@
         "created_at": "2026-12-21T22:10:32.273Z"
       }
     ]
+  },
+  {
+    "userId": "usr_verify_upi_1",
+    "balance_inr": 100,
+    "locked_inr": 0,
+    "total_volume": 0,
+    "vip_level": 1,
+    "transactions": [
+      {
+        "id": "tx_welcome_1797928264813",
+        "type": "bonus",
+        "amount": 100,
+        "balance_before": 0,
+        "balance_after": 100,
+        "details": "Welcome Signup Credit (₹100)",
+        "gateway": "system",
+        "created_at": "2026-12-22T08:31:04.813Z"
+      }
+    ]
+  },
+  {
+    "userId": "usr_verify_upi_2",
+    "balance_inr": 100,
+    "locked_inr": 0,
+    "total_volume": 0,
+    "vip_level": 1,
+    "transactions": [
+      {
+        "id": "tx_welcome_1797928834082",
+        "type": "bonus",
+        "amount": 100,
+        "balance_before": 0,
+        "balance_after": 100,
+        "details": "Welcome Signup Credit (₹100)",
+        "gateway": "system",
+        "created_at": "2026-12-22T08:40:34.082Z"
+      }
+    ]
+  },
+  {
+    "userId": "usr_verify_upi_3",
+    "balance_inr": 600,
+    "locked_inr": 0,
+    "total_volume": 0,
+    "vip_level": 1,
+    "transactions": [
+      {
+        "id": "tx_1797928928815_vdyr",
+        "type": "deposit",
+        "amount": 500,
+        "balance_before": 100,
+        "balance_after": 600,
+        "details": "Approved UPI Deposit (DEP_1797928906625_EE5091)",
+        "reference_id": "DEP_1797928906625_EE5091",
+        "gateway": "upi",
+        "created_at": "2026-12-22T08:42:08.815Z"
+      },
+      {
+        "id": "tx_welcome_1797928898079",
+        "type": "bonus",
+        "amount": 100,
+        "balance_before": 0,
+        "balance_after": 100,
+        "details": "Welcome Signup Credit (₹100)",
+        "gateway": "system",
+        "created_at": "2026-12-22T08:41:38.079Z"
+      }
+    ]
+  },
+  {
+    "userId": "usr_qr_check_1",
+    "balance_inr": 100,
+    "locked_inr": 0,
+    "total_volume": 0,
+    "vip_level": 1,
+    "transactions": [
+      {
+        "id": "tx_welcome_1797930714940",
+        "type": "bonus",
+        "amount": 100,
+        "balance_before": 0,
+        "balance_after": 100,
+        "details": "Welcome Signup Credit (₹100)",
+        "gateway": "system",
+        "created_at": "2026-12-22T09:11:54.940Z"
+      }
+    ]
   }
 ]

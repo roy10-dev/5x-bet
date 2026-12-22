@@ -16,6 +16,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { sounds } from '../utils/audio';
+import { getAvatarInitial } from '../utils/upi';
 import { AppUserProfile } from '../lib/supabase';
 
 interface HeaderProps {
@@ -178,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center bg-[#19365c] border border-[#2b588e] rounded-lg px-2.5 sm:px-3 py-1 sm:py-1.5 shadow-inner">
             <span className="text-[11px] sm:text-xs text-[#00c8ff] font-bold mr-1">₹</span>
             <span className="text-xs sm:text-sm font-black font-mono text-white tracking-tight tabular-nums">
-              {balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {(user ? balance : 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </span>
             <button
               type="button"
@@ -263,14 +264,12 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onChangeNavTab('account')}
                 className="flex items-center gap-1.5 sm:gap-2 p-1 rounded-lg hover:bg-[#1e4473] transition-colors cursor-pointer text-left group"
               >
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#224a7c] text-[#00c8ff] flex items-center justify-center font-black text-xs border border-[#366eae] overflow-hidden shadow-xs">
-                  {user.avatar ? (
-                    <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                  ) : user.name ? (
-                    user.name[0].toUpperCase()
-                  ) : (
-                    <User className="w-4 h-4" />
-                  )}
+                <div
+                  data-testid="header-avatar"
+                  aria-label="User avatar"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-[#0099ff] to-[#0055b3] text-white flex items-center justify-center font-black text-xs border border-[#00c8ff]/60 shadow-xs shrink-0 select-none"
+                >
+                  {getAvatarInitial(user.name, user.email)}
                 </div>
                 <div className="hidden lg:flex flex-col text-xs leading-tight">
                   <div className="font-bold text-white group-hover:text-[#00c8ff] flex items-center gap-1">

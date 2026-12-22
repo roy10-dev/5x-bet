@@ -1,90 +1,119 @@
 import React, { useState } from 'react';
-import { X, CheckCircle, Building, Smartphone, ShieldCheck } from 'lucide-react';
+import { X, Clock, Smartphone, AlertCircle } from 'lucide-react';
 import { sounds } from '../utils/audio';
+import { validateManualWithdrawInput } from '../utils/upi';
+
+export interface WithdrawRequestSummary {
+  id: string;
+  amount: number;
+  upiPhone: string;
+  upiId: string;
+  status: string;
+  createdAt: string;
+}
 
 interface WithdrawModalProps {
   isOpen: boolean;
   onClose: () => void;
   walletBalance: number;
-  onWithdrawSuccess: (amount: number, details: string) => void;
+  user: { id: string; name?: string; email?: string } | null;
+  onRequestSubmitted?: (req: WithdrawRequestSummary) => void;
 }
 
 export const WithdrawModal: React.FC<WithdrawModalProps> = ({
   isOpen,
   onClose,
   walletBalance,
-  onWithdrawSuccess,
+  user,
+  onRequestSubmitted,
 }) => {
-  const [method, setMethod] = useState<'bank' | 'upi'>('upi');
-  const [amount, setAmount] = useState<number>(500);
-  const [amountInput, setAmountInput] = useState<string>('500');
-
-  // Bank fields
-  const [accountNumber, setAccountNumber] = useState<string>('918273645012');
-  const [ifscCode, setIfscCode] = useState<string>('HDFC0001234');
-  const [beneficiaryName, setBeneficiaryName] = useState<string>('PLAYER ONE');
-
-  // UPI fields
-  const [upiId, setUpiId] = useState<string>('player@upi');
-
+  const [amountInput, setAmountInput] = useState<string>('');
+  const [upiPhone, setUpiPhone] = useState<string>('');
+  const [upiId, setUpiId] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [successReceipt, setSuccessReceipt] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submittedRequest, setSubmittedRequest] = useState<WithdrawRequestSummary | null>(null);
 
   if (!isOpen) return null;
+
+  const handleClose = () => {
+    sounds.playClick();
+    setSubmittedRequest(null);
+    setErrorMsg(null);
+    onClose();
+  };
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value.replace(/\D/g, '');
     setAmountInput(val);
-    const parsed = parseInt(val, 10);
-    if (!isNaN(parsed)) {
-      setAmount(parsed);
-    }
+    setErrorMsg(null);
   };
 
   const handleWithdrawAll = () => {
     sounds.playClick();
     const all = Math.floor(walletBalance);
-    setAmount(all);
-    setAmountInput(all.toString());
+    setAmountInput(all > 0 ? all.toString() : '');
+    setErrorMsg(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      setErrorMsg('Please sign in to submit a withdrawal request.');
+      return;
+    }
+
+    const check = validateManualWithdrawInput({
+      rawAmount: amountInput,
+      upiPhone,
+      upiId,
+      walletBalance,
+    });
+
+    if (!check.valid) {
+      setErrorMsg(check.error || 'Please check your withdrawal details.');
+      return;
+    }
+
     setErrorMsg(null);
-
-    if (amount < 100) {
-      setErrorMsg('Minimum withdrawal amount is ₹100.');
-      return;
-    }
-    if (amount > walletBalance) {
-      setErrorMsg('Withdrawal amount exceeds available wallet balance.');
-      return;
-    }
-
-    setIsProcessing(true);
+    setIsSubmitting(true);
     sounds.playClick();
 
-    setTimeout(() => {
-      setIsProcessing(false);
-      const detailStr =
-        method === 'upi'
-          ? `Instant UPI Payout to ${upiId}`
-          : `IMPS Transfer to A/C ending in ...${accountNumber.slice(-4)}`;
-
-      sounds.playWin();
-      onWithdrawSuccess(amount, detailStr);
-      setSuccessReceipt(`Withdrawal of ₹${amount.toLocaleString()} queued!`);
-
-      setTimeout(() => {
-        setSuccessReceipt(null);
-        onClose();
-      }, 1200);
-    }, 700);
+    try {
+      const response = await fetch('/api/withdraw-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          username: user.name || user.email?.split('@')[0] || 'Player',
+          email: user.email || '',
+          amount: check.amount,
+          upiPhone: check.upiPhone,
+          upiId: check.upiId,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.success) {
+        setErrorMsg(data?.error || 'Could not submit withdrawal request.');
+        return;
+      }
+      setSubmittedRequest(data.request);
+      onRequestSubmitted?.(data.request);
+      setAmountInput('');
+    } catch {
+      setErrorMsg('Network error. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Manual UPI Withdrawal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div className="w-full max-w-md bg-white border-2 border-slate-200/90 dark:bg-[#10243e] dark:border-[#1c406d] rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-900 dark:text-white">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-[#1c406d]">
@@ -93,29 +122,65 @@ export const WithdrawModal: React.FC<WithdrawModalProps> = ({
               ↓
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Withdraw Funds</h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Transfer to your verified UPI / Bank account</p>
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                UPI Withdrawal
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Manual UPI payout · Min ₹100
+              </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => {
-              sounds.playClick();
-              onClose();
-            }}
+            onClick={handleClose}
+            aria-label="Close withdraw modal"
             className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#15325b] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {successReceipt ? (
-          <div className="py-8 flex flex-col items-center justify-center text-center space-y-2">
-            <div className="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-md">
-              <CheckCircle className="w-8 h-8" />
+        {submittedRequest ? (
+          <div className="py-4 space-y-4 text-center">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-500/40 text-xs font-black uppercase tracking-wider">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Pending admin verification</span>
             </div>
-            <div className="text-lg font-black text-slate-900 dark:text-white">{successReceipt}</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Payout queued for transfer via instant payout rail.</p>
+
+            <div className="text-lg font-black text-slate-900 dark:text-white">
+              Withdrawal Request Submitted
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0b192c] border border-slate-200 dark:border-[#1c406d] text-left text-xs space-y-1.5 font-mono">
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400 font-sans">Request ID</span>
+                <span className="font-bold text-slate-900 dark:text-white">{submittedRequest.id}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400 font-sans">Amount</span>
+                <span className="font-bold text-blue-600 dark:text-cyan-300">₹{submittedRequest.amount.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400 font-sans">UPI Phone</span>
+                <span className="font-bold text-slate-900 dark:text-white">{submittedRequest.upiPhone}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 dark:text-slate-400 font-sans">UPI ID</span>
+                <span className="font-bold text-slate-900 dark:text-white">{submittedRequest.upiId}</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              The admin will manually send the money to your UPI after review.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full h-11 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md"
+            >
+              Done
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -123,14 +188,14 @@ export const WithdrawModal: React.FC<WithdrawModalProps> = ({
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b192c] border border-slate-200 dark:border-[#1c406d] flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-400 font-semibold">Available Balance:</span>
               <span className="font-mono font-black text-blue-600 dark:text-cyan-300 text-sm tabular-nums">
-                ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                ₹{walletBalance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
 
-            {/* Amount input */}
+            {/* 1. Amount input */}
             <div>
               <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                <span>Withdrawal Amount (₹)</span>
+                <span>1. Withdrawal Amount (₹)</span>
                 <button
                   type="button"
                   onClick={handleWithdrawAll}
@@ -145,112 +210,82 @@ export const WithdrawModal: React.FC<WithdrawModalProps> = ({
                 </span>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  aria-label="Withdrawal amount"
                   value={amountInput}
                   onChange={handleAmountChange}
-                  placeholder="Enter amount"
+                  placeholder="Min ₹100"
+                  required
                   className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-sm bg-transparent focus:outline-hidden"
                 />
               </div>
             </div>
 
-            {/* Destination Channel */}
+            {/* 2. UPI Phone Number */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                Payout Channel
+                2. UPI Phone Number
               </label>
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200 dark:bg-[#0b192c] dark:border-[#1c406d] text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setMethod('upi')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    method === 'upi'
-                      ? 'bg-[#0099ff] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span>Instant UPI</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMethod('bank')}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    method === 'bank'
-                      ? 'bg-[#0099ff] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Building className="w-3.5 h-3.5" />
-                  <span>Bank Account</span>
-                </button>
+              <div className="flex items-center rounded-xl bg-slate-50 border border-slate-300 dark:bg-[#0b192c] dark:border-[#1c406d] focus-within:border-[#0099ff] overflow-hidden">
+                <span className="px-3 py-2 text-slate-500 dark:text-slate-400 font-mono font-bold text-xs border-r border-slate-200 dark:border-[#1c406d] bg-slate-100 dark:bg-[#15325b]/50">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  aria-label="UPI Phone Number"
+                  value={upiPhone}
+                  onChange={(e) => {
+                    setUpiPhone(e.target.value);
+                    setErrorMsg(null);
+                  }}
+                  placeholder="10-digit mobile number"
+                  required
+                  className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono font-bold text-xs bg-transparent focus:outline-hidden"
+                />
               </div>
             </div>
 
-            {method === 'upi' ? (
-              <div className="space-y-1 bg-slate-50 dark:bg-[#0b192c] p-3 rounded-xl border border-slate-200 dark:border-[#1c406d]">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  UPI VPA / Handle
-                </label>
-                <input
-                  type="text"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="name@upi"
-                  className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                />
-              </div>
-            ) : (
-              <div className="space-y-2.5 bg-slate-50 dark:bg-[#0b192c] p-3 rounded-xl border border-slate-200 dark:border-[#1c406d]">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Beneficiary Name
-                  </label>
-                  <input
-                    type="text"
-                    value={beneficiaryName}
-                    onChange={(e) => setBeneficiaryName(e.target.value)}
-                    className="w-full px-3 py-2 text-slate-900 dark:text-white text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Account Number
-                    </label>
-                    <input
-                      type="text"
-                      value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value)}
-                      className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      IFSC Code
-                    </label>
-                    <input
-                      type="text"
-                      value={ifscCode}
-                      onChange={(e) => setIfscCode(e.target.value)}
-                      className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-lg border border-slate-300 dark:border-[#1c406d] bg-white dark:bg-[#15325b] focus:outline-hidden focus:border-[#0099ff] uppercase"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* 3. UPI ID */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider flex items-center gap-1.5">
+                <Smartphone className="w-3.5 h-3.5 text-[#0099ff]" />
+                <span>3. UPI ID</span>
+              </label>
+              <input
+                type="text"
+                aria-label="UPI ID"
+                value={upiId}
+                onChange={(e) => {
+                  setUpiId(e.target.value);
+                  setErrorMsg(null);
+                }}
+                placeholder="yourname@okhdfcbank"
+                required
+                className="w-full px-3 py-2 text-slate-900 dark:text-white font-mono text-xs rounded-xl border border-slate-300 dark:border-[#1c406d] bg-slate-50 dark:bg-[#0b192c] focus:outline-hidden focus:border-[#0099ff]"
+              />
+            </div>
+
+            {/* Clear manual review notice */}
+            <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/40 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+              The admin will manually send the money to your UPI after review. No automatic payout is executed.
+            </div>
 
             {errorMsg && (
-              <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80 p-2.5 rounded-xl border border-rose-300 dark:border-rose-500/60">
-                {errorMsg}
+              <div
+                role="alert"
+                className="flex items-start gap-1.5 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/80 p-2.5 rounded-xl border border-rose-300 dark:border-rose-500/60"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
               </div>
             )}
 
             <button
               type="submit"
-              disabled={isProcessing || amount <= 0}
+              disabled={isSubmitting}
               className="w-full h-11 rounded-xl bg-[#8bc53f] hover:bg-[#7cb337] active:scale-[0.99] text-slate-950 font-black text-xs uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 shadow-md hover:shadow-lg flex items-center justify-center gap-2"
             >
-              {isProcessing ? 'Submitting Request...' : `Withdraw ₹${amount.toLocaleString()} Now`}
+              {isSubmitting ? 'Submitting Request...' : 'Submit Withdrawal Request'}
             </button>
           </form>
         )}

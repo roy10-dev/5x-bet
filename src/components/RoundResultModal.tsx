@@ -180,7 +180,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                 onClose();
               }}
               aria-label="Close result modal"
-              className="absolute top-3.5 right-3.5 z-10 w-8 h-8 rounded-full bg-black/25 hover:bg-black/45 text-white/90 hover:text-white flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xs"
+              className="absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-full bg-black/25 hover:bg-black/45 text-white/90 hover:text-white flex items-center justify-center transition-colors cursor-pointer backdrop-blur-xs"
             >
               <X className="w-4 h-4" />
             </button>
