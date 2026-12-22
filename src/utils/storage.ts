@@ -1,12 +1,22 @@
 import { Bet, RoundResult } from '../game/rules';
 
+export type WalletTransactionType =
+  | 'deposit'
+  | 'withdraw'
+  | 'bet_deduct'
+  | 'bet_payout'
+  | 'refund'
+  | 'bonus';
+
 export interface WalletTransaction {
   id: string;
-  type: 'deposit' | 'withdraw' | 'bet_deduct' | 'bet_payout';
+  type: WalletTransactionType;
   amount: number;
   balanceAfter: number;
   method?: string;
   details: string;
+  roundId?: string;
+  referenceId?: string;
   timestamp: number;
 }
 
@@ -74,7 +84,7 @@ export function loadTransactions(): WalletTransaction[] {
   return [
     {
       id: 'tx-seed-1',
-      type: 'deposit',
+      type: 'bonus',
       amount: 100,
       balanceAfter: 100,
       method: 'Welcome Credit',
@@ -140,11 +150,20 @@ export function saveHistory(history: RoundResult[]): void {
   }
 }
 
+export type BetSlipStatus = 'PENDING' | 'WON' | 'LOST' | 'REFUNDED';
+export type LegacyBetSlipStatus = 'pending' | 'won' | 'lost' | 'refunded';
+
 export interface UserBetRecord extends Bet {
+  periodId?: string;
+  selection?: string;
+  stake?: number;
+  payout?: number;
+  netProfit?: number;
+  timestamp?: number;
   winningNumber?: number;
   won?: boolean;
   payoutAmount?: number;
-  status: 'pending' | 'won' | 'lost';
+  status: BetSlipStatus | LegacyBetSlipStatus;
 }
 
 export function loadUserBets(): UserBetRecord[] {

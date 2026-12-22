@@ -9,6 +9,14 @@ import {
 } from 'lucide-react';
 import { BetCategory, BetTarget, RoundResult, Bet, getNumberColor } from '../game/rules';
 import { UserBetRecord } from '../utils/storage';
+import {
+  formatBetSelection,
+  getBetNetProfit,
+  getBetPayout,
+  getBetPeriodId,
+  getBetStake,
+  normalizeBetStatus,
+} from '../utils/ledger';
 import { sounds } from '../utils/audio';
 
 interface MobileGameViewProps {
@@ -526,32 +534,55 @@ export const MobileGameView: React.FC<MobileGameViewProps> = ({
               </div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-[#1c406d]/80 max-h-60 overflow-y-auto">
-                {userBets.slice(0, 15).map((b) => (
-                  <div key={b.id} className="py-2.5 flex items-center justify-between text-xs">
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white capitalize">
-                        {b.category} · {b.target}
+                {userBets.slice(0, 15).map((b) => {
+                  const status = normalizeBetStatus(b.status);
+                  const stake = getBetStake(b);
+                  const payout = getBetPayout(b);
+                  const netProfit = getBetNetProfit(b);
+                  const periodId = getBetPeriodId(b);
+                  return (
+                    <div key={b.id} className="py-2.5 flex items-center justify-between text-xs">
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white capitalize">
+                          {formatBetSelection(b)}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                          Period #{periodId.slice(-4)} · Stake ₹{stake}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                        Period #{b.roundId.slice(-4)}
+                      <div className="text-right">
+                        <div
+                          className={`font-mono font-bold ${
+                            status === 'WON'
+                              ? 'text-emerald-600 dark:text-[#8bc53f]'
+                              : status === 'LOST'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : status === 'REFUNDED'
+                              ? 'text-sky-600 dark:text-sky-300'
+                              : 'text-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          {status === 'PENDING'
+                            ? `₹${stake}`
+                            : `${netProfit > 0 ? '+' : netProfit < 0 ? '-' : ''}₹${Math.abs(netProfit).toFixed(netProfit % 1 === 0 ? 0 : 2)}`}
+                        </div>
+                        <span
+                          className={`text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border inline-block mt-0.5 ${
+                            status === 'WON'
+                              ? 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/70 dark:text-[#8bc53f] dark:border-emerald-500/40'
+                              : status === 'LOST'
+                              ? 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-950/70 dark:text-rose-400 dark:border-rose-500/40'
+                              : status === 'REFUNDED'
+                              ? 'bg-sky-100 text-sky-700 border-sky-300 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-500/40'
+                              : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-500/40'
+                          }`}
+                        >
+                          {status}{status === 'WON' && payout > 0 ? ` · ₹${payout.toFixed(payout % 1 === 0 ? 0 : 2)}` : ''}
+                        </span>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-mono font-bold text-slate-800 dark:text-slate-200">₹{b.amount}</div>
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-wider ${
-                          b.status === 'won'
-                            ? 'text-emerald-600 dark:text-[#8bc53f]'
-                            : b.status === 'lost'
-                            ? 'text-slate-400'
-                            : 'text-amber-500'
-                        }`}
-                      >
-                        {b.status} {b.payoutAmount ? `(+₹${b.payoutAmount})` : ''}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

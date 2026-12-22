@@ -48,6 +48,13 @@ import {
   UserBetRecord,
   WalletTransaction,
 } from './utils/storage';
+import {
+  getBetPeriodId,
+  groupTransactionsByRound,
+  mergeBetRecords,
+  settlePendingBetsFromResults,
+  TransactionPill,
+} from './utils/ledger';
 import { generateSimulatedRoundBets } from './game/simulation';
 import { sounds } from './utils/audio';
 
@@ -141,13 +148,24 @@ export default function App() {
       }
       const remoteBets = await fetchUserBetsFromSupabase(userId);
       if (remoteBets && remoteBets.length > 0) {
-        setUserBets(remoteBets);
-        saveUserBets(remoteBets);
+        setUserBets((prev) => {
+          const merged = mergeBetRecords(prev, remoteBets);
+          const settled = settlePendingBetsFromResults(merged, roundStateRef.current.history);
+          saveUserBets(settled.updated);
+          return settled.updated;
+        });
       }
       const remoteRounds = await fetchRoundsFromSupabase();
       if (remoteRounds && remoteRounds.length > 0) {
         setHistory(remoteRounds);
         saveHistory(remoteRounds);
+        setUserBets((prev) => {
+          const settled = settlePendingBetsFromResults(prev, remoteRounds);
+          if (settled.changed) {
+            saveUserBets(settled.updated);
+          }
+          return settled.updated;
+        });
       }
     } catch (err) {
       console.warn('Sync with Supabase failed:', err);
@@ -284,6 +302,18 @@ export default function App() {
           sounds.playTick();
         }
 
+        // Settle any pending bets whose round appears in server recentResults (even if a poll tick was skipped)
+        if (state.recentResults && state.recentResults.length > 0) {
+          const settled = settlePendingBetsFromResults(
+            roundStateRef.current.userBets,
+            state.recentResults
+          );
+          if (settled.changed) {
+            setUserBets(settled.updated);
+            saveUserBets(settled.updated);
+          }
+        }
+
         // When the server transitions to a new period
         if (state.roundId && state.roundId !== roundStateRef.current.currentRoundId) {
           const prevRoundId = roundStateRef.current.currentRoundId;
@@ -297,20 +327,6 @@ export default function App() {
 
             const lastOutcome = state.recentResults[0];
             if (lastOutcome && lastOutcome.roundId === prevRoundId) {
-              const settledForRound = roundStateRef.current.userBets.map((ub) => {
-                if (ub.roundId !== lastOutcome.roundId || ub.status !== 'pending') return ub;
-                const isWin = checkBetWin(ub.category, ub.target, lastOutcome.winningNumber);
-                const payout = isWin ? (ub.amount * 0.98) * (ub.multiplier || 2) : 0;
-                return {
-                  ...ub,
-                  status: (isWin ? 'won' : 'lost') as 'won' | 'lost',
-                  won: isWin,
-                  payoutAmount: payout,
-                };
-              });
-              setUserBets(settledForRound);
-              saveUserBets(settledForRound);
-
               setLatestRoundResult(lastOutcome);
               setIsResultOpen(true);
             }
@@ -393,7 +409,13 @@ export default function App() {
 
       return {
         ...ub,
-        status: isWin ? 'won' : 'lost',
+        periodId: current.currentRoundId,
+        selection: `${ub.category}: ${String(ub.target)}`,
+        stake: ub.amount,
+        payout,
+        netProfit: payout - ub.amount,
+        winningNumber: winningNum,
+        status: isWin ? 'WON' : 'LOST',
         won: isWin,
         payoutAmount: payout,
       };
@@ -417,8 +439,9 @@ export default function App() {
         type: 'bet_payout',
         amount: totalRoundWinnings,
         balanceAfter: newBal,
+        roundId: current.currentRoundId,
         timestamp: Date.now(),
-        details: `Won payout for Round #${current.currentRoundId}`,
+        details: `Win payout for Round #${current.currentRoundId}`,
       };
       const newTxList = [winTx, ...current.transactions];
       setTransactions(newTxList);
@@ -524,6 +547,7 @@ export default function App() {
     }
 
     let updatedBalance = Math.max(0, balance - totalAmount);
+    let serverBetId: string | undefined;
 
     try {
       const serverRes = await placeBetOnServer({
@@ -544,6 +568,9 @@ export default function App() {
         if (typeof serverRes.newBalance === 'number') {
           updatedBalance = serverRes.newBalance;
         }
+        if (serverRes.betId) {
+          serverBetId = String(serverRes.betId);
+        }
       }
     } catch {
       // Graceful fallback to local balance if server API call fails
@@ -557,36 +584,47 @@ export default function App() {
     setTotalBetVolume(newTurnover);
     saveTotalBetVolume(newTurnover);
 
+    const now = Date.now();
     const newRecord: UserBetRecord = {
-      id: `bet_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: serverBetId || `bet_${now}_${Math.random().toString(36).slice(2, 6)}`,
       roundId: currentRoundId,
+      periodId: currentRoundId,
       category,
       target,
+      selection: `${category}: ${String(target)}`,
       amount: totalAmount,
+      stake: totalAmount,
       multiplier,
       potentialPayout: totalAmount * multiplier,
-      placedAt: Date.now(),
-      status: 'pending',
+      payout: 0,
+      payoutAmount: 0,
+      netProfit: 0,
+      placedAt: now,
+      timestamp: now,
+      status: 'PENDING',
     };
 
     setCurrentRoundUserBets((prev) => [newRecord, ...prev]);
     setUserBets((prev) => {
-      const updated = [newRecord, ...prev];
+      const updated = [newRecord, ...prev.filter((b) => b.id !== newRecord.id)];
       saveUserBets(updated);
       return updated;
     });
 
     const tx: WalletTransaction = {
-      id: `tx_${Date.now()}`,
+      id: `tx_${now}`,
       type: 'bet_deduct',
       amount: totalAmount,
       balanceAfter: newBal,
-      timestamp: Date.now(),
-      details: `Stake placed on ${category} (${target})`,
+      roundId: currentRoundId,
+      timestamp: now,
+      details: `Stake placed on ${category} [${target}] for Round #${currentRoundId}`,
     };
-    const newTxList = [tx, ...transactions];
-    setTransactions(newTxList);
-    saveTransactions(newTxList);
+    setTransactions((prev) => {
+      const newTxList = [tx, ...prev];
+      saveTransactions(newTxList);
+      return newTxList;
+    });
 
     // Persist bet in Supabase
     if (user && !user.isDemo) {
@@ -1246,32 +1284,155 @@ export default function App() {
                   <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
                     No transactions recorded yet.
                   </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-[#1f4777]/50 font-mono">
-                    {transactions.slice(0, 6).map((tx) => (
-                      <div key={tx.id} className="py-2.5 flex items-center justify-between text-xs">
-                        <div>
-                          <div className="font-bold text-slate-900 dark:text-white capitalize font-sans">{tx.details}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                            {new Date(tx.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <span
-                            className={`font-black tabular-nums ${
-                              tx.type === 'deposit' || tx.type === 'bet_payout'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
-                            }`}
+                ) : (() => {
+                  const settledRoundIds = new Set(history.map((r) => r.roundId));
+                  const groupedEntries = groupTransactionsByRound(transactions, {
+                    settledRoundIds,
+                    bets: userBets,
+                  }).slice(0, 8);
+
+                  const pillClass = (pill: TransactionPill | 'PENDING' | 'BREAK_EVEN') => {
+                    switch (pill) {
+                      case 'WIN':
+                        return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-500/50';
+                      case 'LOSS':
+                        return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-500/50';
+                      case 'STAKE':
+                        return 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-500/40';
+                      case 'REFUND':
+                        return 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-500/50';
+                      case 'DEPOSIT':
+                        return 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/80 dark:text-cyan-300 dark:border-cyan-500/40';
+                      case 'WITHDRAW':
+                        return 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-500/40';
+                      case 'BONUS':
+                        return 'bg-lime-100 text-lime-800 border-lime-300 dark:bg-lime-950/80 dark:text-[#8bc53f] dark:border-lime-500/40';
+                      case 'PENDING':
+                        return 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-500/40';
+                      default:
+                        return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-[#132b4d] dark:text-slate-300 dark:border-[#244c80]';
+                    }
+                  };
+
+                  const fmtAmt = (val: number) =>
+                    Math.abs(val).toLocaleString('en-IN', {
+                      minimumFractionDigits: Math.abs(val % 1) > 0.004 ? 2 : 0,
+                      maximumFractionDigits: 2,
+                    });
+
+                  return (
+                    <div className="space-y-2.5">
+                      {groupedEntries.map((entry) => {
+                        if (entry.kind === 'standalone') {
+                          const { tx } = entry;
+                          const isCredit = tx.type === 'deposit' || tx.type === 'bet_payout' || tx.type === 'refund' || tx.type === 'bonus';
+                          return (
+                            <div
+                              key={entry.key}
+                              className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 dark:border-[#1f4777] dark:bg-[#0b192c] flex items-center justify-between gap-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black uppercase tracking-wider ${pillClass(tx.pill)}`}>
+                                    {tx.pill}
+                                  </span>
+                                  <span className="font-bold text-slate-900 dark:text-white font-sans truncate">
+                                    {tx.details}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                                  {new Date(tx.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                              </div>
+                              <span
+                                className={`font-mono font-black tabular-nums shrink-0 ${
+                                  isCredit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {isCredit ? '+' : '-'}₹{fmtAmt(tx.amount)}
+                              </span>
+                            </div>
+                          );
+                        }
+
+                        const statusLabel = entry.roundStatus === 'BREAK_EVEN' ? 'EVEN' : entry.roundStatus;
+                        return (
+                          <div
+                            key={entry.key}
+                            data-testid="tx-round-group"
+                            className="rounded-xl border border-slate-200 bg-slate-50/60 dark:border-[#1f4777] dark:bg-[#0b192c] overflow-hidden text-xs"
                           >
-                            {tx.type === 'deposit' || tx.type === 'bet_payout' ? '+' : '-'}₹
-                            {tx.amount.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                            {/* Round Summary Header */}
+                            <div className="px-3 py-2 bg-slate-100/90 dark:bg-[#10243e] border-b border-slate-200 dark:border-[#1f4777] flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-black text-slate-800 dark:text-white">
+                                  Period #{entry.roundId}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black uppercase tracking-wider ${pillClass(entry.roundStatus)}`}>
+                                  {statusLabel}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
+                                <span className="text-slate-600 dark:text-slate-300">
+                                  Stake <strong className="text-slate-900 dark:text-white">₹{fmtAmt(entry.totalStake)}</strong>
+                                </span>
+                                <span className="text-slate-600 dark:text-slate-300">
+                                  Payout <strong className="text-emerald-700 dark:text-emerald-400">₹{fmtAmt(entry.totalPayout + entry.totalRefund)}</strong>
+                                </span>
+                                <span
+                                  className={`font-black ${
+                                    entry.roundStatus === 'PENDING'
+                                      ? 'text-amber-600 dark:text-amber-300'
+                                      : entry.netPnL > 0
+                                      ? 'text-emerald-700 dark:text-[#8bc53f]'
+                                      : entry.netPnL < 0
+                                      ? 'text-rose-600 dark:text-rose-400'
+                                      : 'text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {entry.roundStatus === 'PENDING'
+                                    ? 'Net Pending'
+                                    : `Net ${entry.netPnL > 0 ? '+' : entry.netPnL < 0 ? '-' : ''}₹${fmtAmt(entry.netPnL)}`}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Individual Round Ledger Rows */}
+                            <div className="divide-y divide-slate-200/70 dark:divide-[#1f4777]/40 px-3">
+                              {entry.items.map((item) => {
+                                const isCredit = item.type === 'bet_payout' || item.type === 'refund';
+                                return (
+                                  <div key={item.id} className="py-2 flex items-center justify-between gap-2">
+                                    <div className="min-w-0 flex items-center gap-1.5">
+                                      <span className={`px-1.5 py-0.5 rounded border text-[9px] font-black uppercase tracking-wider shrink-0 ${pillClass(item.pill)}`}>
+                                        {item.pill}
+                                      </span>
+                                      <span className="text-slate-700 dark:text-slate-200 font-sans truncate">
+                                        {item.details}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0 font-mono">
+                                      <span className="text-[10px] text-slate-400 hidden sm:inline">
+                                        {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                      <span
+                                        className={`font-bold tabular-nums ${
+                                          isCredit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                                        }`}
+                                      >
+                                        {isCredit ? '+' : '-'}₹{fmtAmt(item.amount)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1345,7 +1506,9 @@ export default function App() {
         isOpen={isResultOpen}
         onClose={() => setIsResultOpen(false)}
         result={latestRoundResult}
-        userRoundBets={userBets.filter((b) => b.roundId === latestRoundResult?.roundId)}
+        userRoundBets={userBets.filter(
+          (b) => Boolean(latestRoundResult?.roundId) && getBetPeriodId(b) === latestRoundResult?.roundId
+        )}
       />
 
       <HowToPlayModal

@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Trophy, ArrowRight, Sparkles, Crown, Flame, CheckCircle2, XCircle } from 'lucide-react';
+import { X, Trophy, ArrowRight, Sparkles, Crown, Flame, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { RoundResult, getNumberColor } from '../game/rules';
 import { UserBetRecord } from '../utils/storage';
+import {
+  computeRoundBetSummary,
+  formatBetSelection,
+  getBetNetProfit,
+  getBetPayout,
+  getBetStake,
+  normalizeBetStatus,
+} from '../utils/ledger';
 import { sounds } from '../utils/audio';
 import { SprinkleCelebration } from './SprinkleCelebration';
 
@@ -13,6 +21,15 @@ interface RoundResultModalProps {
   userRoundBets: UserBetRecord[];
 }
 
+function formatInr(amount: number): string {
+  const abs = Math.abs(amount);
+  const hasDecimals = Math.abs(abs - Math.round(abs)) > 0.004;
+  return abs.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+}
+
 export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   isOpen,
   onClose,
@@ -21,24 +38,24 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 }) => {
   const [displayDigit, setDisplayDigit] = useState<number>(0);
   const [isRevealed, setIsRevealed] = useState<boolean>(false);
-  const [animatedPayout, setAnimatedPayout] = useState<number>(0);
+  const [animatedNet, setAnimatedNet] = useState<number>(0);
   const winSoundPlayedRef = useRef<string | null>(null);
 
-  const winningBets = userRoundBets.filter((b) => b.won);
-  const totalUserWon = winningBets.reduce((acc, b) => acc + (b.payoutAmount || 0), 0);
-  const hasUserBets = userRoundBets.length > 0;
-  const userWonAny = totalUserWon > 0;
+  const summary = computeRoundBetSummary(userRoundBets);
+  const hasUserBets = summary.hasBets;
+  const userNetWon = summary.badge === 'WON';
+  const userNetLost = summary.badge === 'LOST';
 
   // Dramatic slot-drum digit roll followed by lock-in reveal
   useEffect(() => {
     if (!isOpen || !result) {
       setIsRevealed(false);
-      setAnimatedPayout(0);
+      setAnimatedNet(0);
       return;
     }
 
     setIsRevealed(false);
-    setAnimatedPayout(0);
+    setAnimatedNet(0);
     let step = 0;
     const totalTicks = 9;
 
@@ -56,9 +73,9 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
     return () => window.clearInterval(interval);
   }, [isOpen, result?.roundId, result?.winningNumber]);
 
-  // Animated payout count-up + win audio trigger once revealed
+  // Animated net profit count-up + win audio trigger once revealed
   useEffect(() => {
-    if (!isOpen || !result || !isRevealed || !userWonAny) return;
+    if (!isOpen || !result || !isRevealed || !userNetWon) return;
 
     if (winSoundPlayedRef.current !== result.roundId) {
       winSoundPlayedRef.current = result.roundId;
@@ -72,7 +89,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
     const tick = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setAnimatedPayout(totalUserWon * eased);
+      setAnimatedNet(summary.netProfit * eased);
       if (progress < 1) {
         raf = requestAnimationFrame(tick);
       }
@@ -80,7 +97,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isOpen, isRevealed, userWonAny, totalUserWon, result?.roundId]);
+  }, [isOpen, isRevealed, userNetWon, summary.netProfit, result?.roundId]);
 
   if (!isOpen || !result) return null;
 
@@ -129,8 +146,8 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         aria-label="Match Outcome Settled"
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 dark:bg-black/80 backdrop-blur-sm"
       >
-        {/* Full-Viewport Sprinkle Celebration on Bet Win */}
-        <SprinkleCelebration active={isRevealed && userWonAny} durationMs={4000} />
+        {/* Full-Viewport Sprinkle Celebration on Net Win */}
+        <SprinkleCelebration active={isRevealed && userNetWon} durationMs={4000} />
 
         <motion.div
           key={result.roundId}
@@ -171,12 +188,12 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
             {/* Header Pill & Period */}
             <div className="relative z-10 flex flex-col items-center text-center space-y-1.5">
               <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-black/30 border border-white/25 text-white text-[11px] font-black tracking-widest uppercase shadow-sm backdrop-blur-xs">
-                {userWonAny ? (
+                {userNetWon ? (
                   <Crown className="w-3.5 h-3.5 text-amber-300" />
                 ) : (
                   <Trophy className="w-3.5 h-3.5 text-cyan-300" />
                 )}
-                <span>{userWonAny && isRevealed ? 'Victory · Outcome Settled' : 'Match Outcome Settled'}</span>
+                <span>{userNetWon && isRevealed ? 'Victory · Outcome Settled' : 'Match Outcome Settled'}</span>
               </div>
               <div className="text-xs font-mono font-semibold text-white/85 tracking-wide">
                 Period #{result.roundId}
@@ -249,75 +266,138 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.15, type: 'spring', stiffness: 320, damping: 24 }}
-                className="space-y-2.5"
+                className="space-y-3"
               >
-                {userWonAny ? (
-                  <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-emerald-50 via-lime-50 to-amber-50 dark:from-emerald-950/90 dark:via-[#0f3833] dark:to-amber-950/60 border-2 border-emerald-400/80 dark:border-emerald-500/70 text-center shadow-lg">
-                    <div className="flex items-center justify-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-xs font-black uppercase tracking-wider mb-1">
-                      <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
-                      <span>Winner! Payout Credited</span>
-                      <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
+                {/* Prominent Net Outcome Badge */}
+                {userNetWon ? (
+                  <div className="relative overflow-hidden p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 via-lime-50 to-amber-50 dark:from-emerald-950/90 dark:via-[#0f3833] dark:to-amber-950/60 border-2 border-emerald-400/80 dark:border-emerald-500/70 text-center shadow-lg">
+                    <div className="flex items-center justify-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-[11px] font-black uppercase tracking-wider mb-1">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+                      <span>Net Round Result</span>
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
                     </div>
                     <div
-                      data-testid="round-win-payout"
-                      className="font-mono font-black text-3xl text-emerald-700 dark:text-[#8bc53f] tabular-nums tracking-tight"
+                      data-testid="round-result-badge"
+                      className="font-mono font-black text-2xl sm:text-3xl text-emerald-700 dark:text-[#8bc53f] tabular-nums tracking-tight"
                     >
-                      +₹{animatedPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      YOU WON +₹{formatInr(isRevealed ? animatedNet : summary.netProfit)}
                     </div>
-                    <p className="text-[11px] font-semibold text-emerald-800/80 dark:text-emerald-200/80 mt-0.5">
-                      {winningBets.length} winning ticket{winningBets.length > 1 ? 's' : ''} settled to your wallet
-                    </p>
+                  </div>
+                ) : userNetLost ? (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/70 border-2 border-rose-300 dark:border-rose-500/60 text-center shadow-xs">
+                    <div className="flex items-center justify-center gap-1.5 text-rose-700 dark:text-rose-300 text-[11px] font-black uppercase tracking-wider mb-1">
+                      <Flame className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Net Round Result</span>
+                    </div>
+                    <div
+                      data-testid="round-result-badge"
+                      className="font-mono font-black text-2xl sm:text-3xl text-rose-700 dark:text-rose-300 tabular-nums tracking-tight"
+                    >
+                      YOU LOST -₹{formatInr(summary.netProfit)}
+                    </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/70 border border-rose-300 dark:border-rose-500/50 text-center">
-                    <div className="flex items-center justify-center gap-1.5 text-rose-700 dark:text-rose-300 text-sm font-extrabold">
-                      <Flame className="w-4 h-4 text-rose-500" />
-                      <span>Better Luck Next Period!</span>
+                  <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-[#132b4d] border-2 border-slate-300 dark:border-[#244c80] text-center">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                      Net Round Result
                     </div>
-                    <p className="text-[11px] text-rose-700/80 dark:text-rose-200/80 mt-0.5">
-                      The next 60-second round is open for predictions.
-                    </p>
+                    <div
+                      data-testid="round-result-badge"
+                      className="font-mono font-black text-2xl text-slate-800 dark:text-white tracking-tight"
+                    >
+                      BREAK EVEN
+                    </div>
                   </div>
                 )}
 
-                {/* Settled Tickets List */}
-                <div className="max-h-28 overflow-y-auto space-y-1.5 pr-0.5">
-                  {userRoundBets.map((bet) => (
+                {/* Total Staked / Total Payout / Net P&L Summary */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273]">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Total Staked
+                    </div>
+                    <div className="font-mono font-black text-sm text-slate-900 dark:text-white tabular-nums mt-0.5">
+                      ₹{formatInr(summary.totalStaked)}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273]">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Total Payout
+                    </div>
+                    <div className="font-mono font-black text-sm text-emerald-700 dark:text-[#8bc53f] tabular-nums mt-0.5">
+                      ₹{formatInr(summary.totalPayout + summary.totalRefund)}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273]">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Net P&amp;L
+                    </div>
                     <div
-                      key={bet.id}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273] text-xs"
+                      className={`font-mono font-black text-sm tabular-nums mt-0.5 ${
+                        summary.netProfit > 0
+                          ? 'text-emerald-700 dark:text-[#8bc53f]'
+                          : summary.netProfit < 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-slate-700 dark:text-slate-200'
+                      }`}
                     >
-                      <div className="flex items-center gap-2">
-                        {bet.won ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                        ) : (
-                          <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
-                        )}
-                        <span className="font-bold capitalize text-slate-800 dark:text-slate-100">
-                          {bet.category}: {String(bet.target)}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                          (₹{bet.amount})
+                      {summary.netProfit > 0 ? '+' : summary.netProfit < 0 ? '-' : ''}₹{formatInr(summary.netProfit)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Compact List of Round Bets */}
+                <div className="max-h-32 overflow-y-auto space-y-1.5 pr-0.5">
+                  {userRoundBets.map((bet) => {
+                    const status = normalizeBetStatus(bet.status);
+                    const stake = getBetStake(bet);
+                    const payout = getBetPayout(bet);
+                    const net = getBetNetProfit(bet);
+                    const isWin = status === 'WON';
+                    const isRefund = status === 'REFUNDED';
+                    return (
+                      <div
+                        key={bet.id}
+                        className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273] text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isWin ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" aria-label="Won" />
+                          ) : isRefund ? (
+                            <RotateCcw className="w-4 h-4 text-sky-500 shrink-0" aria-label="Refunded" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-rose-500 shrink-0" aria-label="Lost" />
+                          )}
+                          <span className="font-bold capitalize text-slate-800 dark:text-slate-100 truncate">
+                            {formatBetSelection(bet)}
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                            (₹{formatInr(stake)})
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono font-extrabold shrink-0 ml-2 ${
+                            isWin
+                              ? 'text-emerald-600 dark:text-[#8bc53f]'
+                              : isRefund
+                              ? 'text-sky-600 dark:text-sky-300'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isWin
+                            ? `+₹${formatInr(net)}`
+                            : isRefund
+                            ? `₹${formatInr(payout || stake)}`
+                            : `-₹${formatInr(stake)}`}
                         </span>
                       </div>
-                      <span
-                        className={`font-mono font-extrabold ${
-                          bet.won
-                            ? 'text-emerald-600 dark:text-[#8bc53f]'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {bet.won
-                          ? `+₹${(bet.payoutAmount || 0).toFixed(2)}`
-                          : `-₹${bet.amount.toFixed(0)}`}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </motion.div>
             ) : (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273] text-center text-xs text-slate-600 dark:text-slate-300">
-                Round settled cleanly by the authoritative 60s engine. Place a bet on the next period to win up to <strong className="text-slate-900 dark:text-white">9.00x</strong>!
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#132b4d] border border-slate-200 dark:border-[#1f4273] text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
+                No bets placed in this round
               </div>
             )}
 

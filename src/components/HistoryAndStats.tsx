@@ -2,6 +2,15 @@ import React, { useState } from 'react';
 import { History, BarChart3, User, Cpu, ChevronLeft, ChevronRight } from 'lucide-react';
 import { RoundResult, getNumberColor } from '../game/rules';
 import { UserBetRecord } from '../utils/storage';
+import {
+  formatBetSelection,
+  getBetNetProfit,
+  getBetPayout,
+  getBetPeriodId,
+  getBetStake,
+  getBetTimestamp,
+  normalizeBetStatus,
+} from '../utils/ledger';
 import { sounds } from '../utils/audio';
 
 interface HistoryAndStatsProps {
@@ -83,7 +92,7 @@ export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
         {[
           { id: 'history', label: 'Match History', icon: History },
           { id: 'chart', label: 'Frequency Chart', icon: BarChart3 },
-          { id: 'my_history', label: 'My Bet Slips', icon: User },
+          { id: 'my_history', label: userBets.length > 0 ? `My Bet Slips (${userBets.length})` : 'My Bet Slips', icon: User },
           { id: 'engine', label: 'Server Risk Engine', icon: Cpu },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -213,51 +222,129 @@ export const HistoryAndStats: React.FC<HistoryAndStatsProps> = ({
         </div>
       )}
 
-      {/* Tab 3: My Bets */}
-      {activeTab === 'my_history' && (
-        <div className="p-4">
-          {userBets.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-              No active or settled bets in this session yet.
-            </div>
-          ) : (
-            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-              {userBets.map((bet) => {
-                const isWon = bet.status === 'won';
-                return (
-                  <div
-                    key={bet.id}
-                    className="p-3 rounded-xl border border-slate-200 bg-slate-50 dark:border-[#1c406d] dark:bg-[#0b192c] flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <div className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <span className="capitalize">{bet.category}</span>
-                        <span className="font-mono text-blue-600 dark:text-cyan-300">[{bet.target}]</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                        Period #{bet.roundId}
-                      </div>
-                    </div>
+      {/* Tab 3: My Bet Slips */}
+      {activeTab === 'my_history' && (() => {
+        const pendingBets = userBets.filter((b) => normalizeBetStatus(b.status) === 'PENDING');
+        const settledBets = userBets.filter((b) => normalizeBetStatus(b.status) !== 'PENDING');
 
-                    <div className="text-right">
-                      <div
-                        className={`font-mono font-black ${
-                          isWon ? 'text-emerald-600 dark:text-[#8bc53f]' : 'text-slate-400'
-                        }`}
-                      >
-                        {isWon ? `+₹${bet.payoutAmount?.toLocaleString()}` : `-₹${bet.amount}`}
-                      </div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                        {bet.status}
-                      </div>
+        const renderBetCard = (bet: UserBetRecord) => {
+          const status = normalizeBetStatus(bet.status);
+          const periodId = getBetPeriodId(bet);
+          const stake = getBetStake(bet);
+          const payout = getBetPayout(bet);
+          const netProfit = getBetNetProfit(bet);
+          const timestamp = getBetTimestamp(bet);
+          const selection = formatBetSelection(bet);
+
+          let badgeClass = 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-500/40';
+          let cardAccent = 'border-amber-200/80 bg-amber-50/40 dark:border-amber-500/30 dark:bg-amber-950/20';
+          if (status === 'WON') {
+            badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-500/50';
+            cardAccent = 'border-emerald-200/90 bg-emerald-50/35 dark:border-emerald-500/30 dark:bg-emerald-950/15';
+          } else if (status === 'LOST') {
+            badgeClass = 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-500/50';
+            cardAccent = 'border-rose-200/90 bg-rose-50/30 dark:border-rose-500/25 dark:bg-rose-950/15';
+          } else if (status === 'REFUNDED') {
+            badgeClass = 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-500/50';
+            cardAccent = 'border-sky-200/90 bg-sky-50/30 dark:border-sky-500/25 dark:bg-sky-950/15';
+          }
+
+          return (
+            <div
+              key={bet.id}
+              data-testid={`bet-slip-${status.toLowerCase()}`}
+              className={`p-3 rounded-xl border ${cardAccent} flex items-center justify-between gap-3 text-xs`}
+            >
+              <div className="min-w-0">
+                <div className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                  <span className="capitalize">{selection}</span>
+                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-black uppercase tracking-wider ${badgeClass}`}>
+                    {status}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                  <span>Period #{periodId}</span>
+                  <span>·</span>
+                  <span>Stake ₹{stake.toLocaleString('en-IN')}</span>
+                  {timestamp > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>{new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="text-right shrink-0">
+                {status === 'PENDING' ? (
+                  <>
+                    <div className="font-mono font-black text-amber-700 dark:text-amber-300 tabular-nums">
+                      ₹{stake.toLocaleString('en-IN')}
+                    </div>
+                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                      Est. ₹{(bet.potentialPayout || stake * (bet.multiplier || 2)).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div
+                      className={`font-mono font-black tabular-nums ${
+                        status === 'WON'
+                          ? 'text-emerald-700 dark:text-[#8bc53f]'
+                          : status === 'LOST'
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-sky-700 dark:text-sky-300'
+                      }`}
+                    >
+                      {netProfit > 0 ? '+' : netProfit < 0 ? '-' : ''}₹
+                      {Math.abs(netProfit).toLocaleString('en-IN', { minimumFractionDigits: netProfit % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                      Payout ₹{payout.toLocaleString('en-IN', { minimumFractionDigits: payout % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <div className="p-4">
+            {userBets.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                No active or settled bets in this session yet.
+              </div>
+            ) : (
+              <div className="space-y-4 max-h-96 overflow-y-auto pr-1">
+                {pendingBets.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                      <span>Pending</span>
+                      <span className="font-mono">{pendingBets.length}</span>
+                    </div>
+                    <div className="space-y-2">
+                      {pendingBets.map(renderBetCard)}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+                )}
+
+                {settledBets.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      <span>Settled</span>
+                      <span className="font-mono">{settledBets.length}</span>
+                    </div>
+                    <div className="space-y-2">
+                      {settledBets.map(renderBetCard)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Tab 4: Server Risk Minimization Engine */}
       {activeTab === 'engine' && (

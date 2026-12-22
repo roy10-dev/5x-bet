@@ -850,23 +850,32 @@ export async function fetchUserTransactionsFromSupabase(userId: string): Promise
     if (res.ok) {
       const data = await res.json();
       if (data && data.success && Array.isArray(data.transactions) && data.transactions.length > 0) {
-        return data.transactions.map((tx: any) => ({
-          id: tx.id,
-          type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
-          amount: Number(tx.amount),
-          balanceAfter: Number(tx.balance_after),
-          method: tx.gateway || 'UPI',
-          details: tx.details || 'Wallet activity',
-          timestamp: new Date(tx.created_at || Date.now()).getTime(),
-        }));
+        return data.transactions.map((tx: any) => {
+          const details = tx.details || 'Wallet activity';
+          const referenceId = tx.reference_id || undefined;
+          const match = String(details).match(/(?:Round|Period)\s*#(\d{6,})/i)
+            || (referenceId ? String(referenceId).match(/(?:win|round)_(\d{6,})(?:_|$)/i) : null);
+          return {
+            id: tx.id,
+            type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
+            amount: Number(tx.amount),
+            balanceAfter: Number(tx.balance_after),
+            method: tx.gateway || 'UPI',
+            details,
+            roundId: tx.round_id || (match ? match[1] : undefined),
+            referenceId,
+            timestamp: new Date(tx.created_at || Date.now()).getTime(),
+          };
+        });
       }
     }
   } catch (err) {
     console.warn('[Transaction Sync Warning]', err);
   }
 
-  // 2. Direct Supabase query fallback
-  if (isSupabaseConfigured && supabase) {
+  // 2. Direct Supabase query fallback (UUID user IDs only)
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeUserId);
+  if (isSupabaseConfigured && supabase && isUuid) {
     try {
       const { data, error } = await supabase
         .from('wallet_transactions')
@@ -876,15 +885,23 @@ export async function fetchUserTransactionsFromSupabase(userId: string): Promise
         .limit(30);
 
       if (error || !data) return [];
-      return data.map((tx) => ({
-        id: tx.id,
-        type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
-        amount: Number(tx.amount),
-        balanceAfter: Number(tx.balance_after),
-        method: tx.gateway || 'UPI',
-        details: tx.details || 'Wallet activity',
-        timestamp: new Date(tx.created_at).getTime(),
-      }));
+      return data.map((tx) => {
+        const details = tx.details || 'Wallet activity';
+        const referenceId = tx.reference_id || undefined;
+        const match = String(details).match(/(?:Round|Period)\s*#(\d{6,})/i)
+          || (referenceId ? String(referenceId).match(/(?:win|round)_(\d{6,})(?:_|$)/i) : null);
+        return {
+          id: tx.id,
+          type: tx.type === 'bet_debit' ? 'bet_deduct' : tx.type,
+          amount: Number(tx.amount),
+          balanceAfter: Number(tx.balance_after),
+          method: tx.gateway || 'UPI',
+          details,
+          roundId: match ? match[1] : undefined,
+          referenceId,
+          timestamp: new Date(tx.created_at).getTime(),
+        };
+      });
     } catch {
       return [];
     }
@@ -956,7 +973,8 @@ export async function fetchRoundsFromSupabase(): Promise<any[]> {
 }
 
 export async function fetchUserBetsFromSupabase(userId: string): Promise<any[]> {
-  if (!isSupabaseConfigured || !supabase) return [];
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId || '');
+  if (!isSupabaseConfigured || !supabase || !isUuid) return [];
 
   try {
     const { data, error } = await supabase
@@ -967,19 +985,36 @@ export async function fetchUserBetsFromSupabase(userId: string): Promise<any[]> 
       .limit(50);
 
     if (error || !data || data.length === 0) return [];
-    return data.map((b) => ({
-      id: b.id,
-      roundId: b.round_id,
-      category: b.category,
-      target: b.category === 'number' ? Number(b.target) : b.target,
-      amount: Number(b.points),
-      multiplier: Number(b.multiplier),
-      potentialPayout: Number(b.potential_payout),
-      payoutAmount: Number(b.payout_amount || 0),
-      status: b.status,
-      won: b.status === 'won',
-      placedAt: new Date(b.created_at).getTime(),
-    }));
+    return data.map((b) => {
+      const stake = Number(b.points);
+      const payout = Number(b.payout_amount || 0);
+      const upperStatus = String(b.status || 'pending').toUpperCase();
+      const status =
+        upperStatus === 'WON' || upperStatus === 'LOST' || upperStatus === 'REFUNDED'
+          ? upperStatus
+          : 'PENDING';
+      const ts = new Date(b.created_at).getTime();
+      const target = b.category === 'number' ? Number(b.target) : b.target;
+      return {
+        id: b.id,
+        roundId: b.round_id,
+        periodId: b.round_id,
+        category: b.category,
+        target,
+        selection: `${b.category}: ${String(target)}`,
+        amount: stake,
+        stake,
+        multiplier: Number(b.multiplier),
+        potentialPayout: Number(b.potential_payout),
+        payoutAmount: payout,
+        payout,
+        netProfit: status === 'PENDING' ? 0 : status === 'REFUNDED' ? 0 : payout - stake,
+        status,
+        won: status === 'WON',
+        placedAt: ts,
+        timestamp: ts,
+      };
+    });
   } catch {
     return [];
   }
